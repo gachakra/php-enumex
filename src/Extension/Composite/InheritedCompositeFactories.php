@@ -42,7 +42,7 @@ trait InheritedCompositeFactories {
         ?CompositeDuplicates $duplicates = null,
     ): EnumCompositeBuilder {
         return new EnumCompositeBuilder(
-            static fn (array $cases): static => static::createComposite($order, $duplicates, $cases),
+            static fn (array $cases) => static::createComposite($order, $duplicates, $cases),
         );
     }
 
