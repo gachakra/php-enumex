@@ -103,15 +103,30 @@ Native PHP serialization and deserialization are not supported yet. The final `_
 
 ## Domain-specific composites
 
-A subclass can name the roles of its components and add behavior. Continuing the [decision table example](../../README.md#6-decisions-based-on-combinations-of-enum-cases), reuse OrderStatus from the presentation example and define UserRole:
+A subclass can name the roles of its components and add behavior. The inherited standard factories return a standard EnumComposite, as before. To make the same factory syntax construct a domain-specific subtype, opt in with the InheritedCompositeFactories trait and implement its protected construction hook.
+
+For example, a cancellation policy depends on an order status and a user role. Its typed constructor fixes the roles and the policies:
 
 ```php
+use InvalidArgumentException;
+use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
+use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
+use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
+use UnitEnum;
+
+enum OrderStatus {
+    case Pending;
+    case Paid;
+}
+
 enum UserRole {
     case Admin;
     case Guest;
 }
 
 final readonly class OrderStatusPolicy extends EnumComposite {
+    use InheritedCompositeFactories;
 
     public function __construct(
         public OrderStatus $status,
@@ -125,6 +140,30 @@ final readonly class OrderStatusPolicy extends EnumComposite {
         );
     }
 
+    /** @param list<UnitEnum> $cases */
+    protected static function createComposite(
+        ?CompositeOrder      $order,
+        ?CompositeDuplicates $duplicates,
+        array                $cases,
+    ): static {
+        if (($order !== null && $order !== CompositeOrder::Insensitive)
+            || ($duplicates !== null && $duplicates !== CompositeDuplicates::Reject)) {
+            throw new InvalidArgumentException('OrderStatusPolicy requires Insensitive + Reject');
+        }
+
+        if (count($cases) !== 2) {
+            throw new InvalidArgumentException('OrderStatusPolicy requires two cases');
+        }
+
+        [$status, $role] = $cases;
+
+        if (!$status instanceof OrderStatus || !$role instanceof UserRole) {
+            throw new InvalidArgumentException('Expected an order status followed by a user role');
+        }
+
+        return new self($status, $role);
+    }
+
     public function canCancel(): bool {
         return match ([$this->status, $this->role]) {
             [OrderStatus::Pending, UserRole::Admin] => true,
@@ -136,6 +175,39 @@ final readonly class OrderStatusPolicy extends EnumComposite {
 }
 ```
 
-Use the typed properties when the roles matter. The composite's structural comparison and membership operations remain available, and both status and role participate in equality. The standard of() and as()->of() factories always create a standard EnumComposite, not a subclass.
+Both direct construction and the two-stage factory now produce an OrderStatusPolicy:
 
-See [EnumComposite](https://github.com/gachakra/php-enumex/blob/21843ce4cc3856c09260422236763ce2a54c3fc8/examples/NativeExtension/Composite/EnumComposite.php) for runnable examples, including typed subclasses, dynamic requirements and duplicate rejection.
+```php
+$policy = OrderStatusPolicy::of(OrderStatus::Paid, UserRole::Admin);
+
+$factory = OrderStatusPolicy::as(
+    CompositeOrder::Insensitive,
+    CompositeDuplicates::Reject,
+);
+
+$another = $factory->of(OrderStatus::Paid, UserRole::Admin);
+$guest   = $factory->of(OrderStatus::Paid, UserRole::Guest);
+
+$policy->canCancel();     // true
+$guest->canCancel();      // false
+$policy === $another;   // false
+$policy->equals($another); // true
+```
+
+### Inherited factory contract
+
+- Subclasses that do not opt in retain the v3 standard factory behavior. The base methods are no longer final so a subclass can opt in; the trait's implementations are final.
+- The public factory input remains a variadic list of native UnitEnum cases. Named variadic keys are discarded and input order is retained. The protected hook validates arity, case types and positional domain roles; the public variadic signature cannot express a heterogeneous fixed-arity tuple to a static analyzer. The typed constructor remains available for callers who need that signature.
+- The hook receives null for each omitted policy (including explicit null on the opted-in factory) and must resolve it to the subclass's default. Explicit policies must be honored or rejected, not silently replaced. A fixed-policy subclass can reject even a conflicting policy that would happen to produce the same retained cases. A configurable subclass can pass the selected policies to its constructor. Policy validation and domain input validation happen during of(), not when the reusable builder is captured.
+- The hook returns the called subtype using normal construction; it must ensure that the parent constructor is called and that the retained cases correspond to the supplied input under the selected duplicate policy. It is responsible for domain validation and policy compatibility. No reflection, constructor bypass or automatic constructor-argument guessing is used.
+- The builder's PHPDoc result template preserves the concrete subtype. It does not infer domain-specific argument tuples; the native builder return type remains EnumComposite. Structural equality continues to compare retained cases and order policy rather than subclass identity or additional state.
+- Further-derived classes must supply a hook that returns the called subtype, or inherit a hook whose construction contract supports them. In a final subclass, returning new self is sufficient. Do not assume that an arbitrary constructor is compatible with new static.
+
+A caller requesting a policy that conflicts with the example's fixed contract gets an exception when supplying cases:
+
+```php
+OrderStatusPolicy::as(duplicates: CompositeDuplicates::Preserve)
+    ->of(OrderStatus::Paid, UserRole::Admin); // InvalidArgumentException
+```
+
+See [EnumComposite](../../examples/NativeExtension/Composite/EnumComposite.php) for the runnable example and [InheritedCompositeFactoriesTest](../../tests/NativeExtension/InheritedCompositeFactoriesTest.php) for the three-axis state, builder reuse, policy conflicts and configurable defaults.

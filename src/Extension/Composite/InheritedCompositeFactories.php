@@ -53,7 +53,7 @@ trait InheritedCompositeFactories {
      * Honor explicitly requested policies or reject them when incompatible.
      * Validate the number, types and roles of the supplied native cases.
      * Cases arrive in input order with named variadic keys discarded.
-     * Do not silently substitute policies or discard supplied cases.
+     * Do not silently substitute policies or discard cases except under the selected duplicate policy.
      *
      * @param list<UnitEnum> $cases
      */

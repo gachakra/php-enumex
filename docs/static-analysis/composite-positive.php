@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace EnumExStaticAnalysisComposite;
 
+use InvalidArgumentException;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
-use InvalidArgumentException;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
 use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
 use UnitEnum;
