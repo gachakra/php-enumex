@@ -18,3 +18,13 @@ These records capture the motivation and decisions behind PHP EnumEx, including 
 | [0012](0012-organize-native-enum-extensions.md) | Organize native enum extensions by concept | Accepted |
 
 Accepted means the architectural direction has been agreed. Open implementation details are identified separately and must not be treated as finalized API contracts. Amend or supersede these records when decisions change.
+
+## Further design proposals
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0014](0014-enum-cases-and-projection.md) | Explore selected enum cases and projection | Proposed |
+| [0015](0015-enum-set.md) | Explore homogeneous enum sets | Proposed |
+| [0016](0016-enum-map.md) | Explore enum-keyed value mappings | Proposed |
+| [0017](0017-enum-table.md) | Explore mappings over combinations of enum cases | Proposed |
+| [0018](0018-static-analysis-strategy.md) | Validate PHP contracts without distorting native PHP design | Proposed |
