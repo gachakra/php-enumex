@@ -35,9 +35,30 @@
     },
     "archive": {
         "exclude": [
-            "/vendor",
-            "/.phpunit.result.cache",
-            "/.phpunit.cache"
+            "/*",
+            "/.*",
+            "!/src",
+            "!/composer.json",
+            "!/LICENSE",
+            "!/README.md",
+            "!/README-ClassBased.md",
+            ".env",
+            ".env.*",
+            "auth.json",
+            ".idea",
+            ".vscode",
+            "*.iml",
+            "*.iws",
+            "*.ipr",
+            ".DS_Store",
+            "Thumbs.db",
+            "vendor",
+            "composer.phar",
+            ".phpunit.cache",
+            ".phpunit.result.*",
+            "coverage",
+            "*.log",
+            "error_log"
         ]
     },
     "minimum-stability": "dev",

@@ -1,39 +1,29 @@
+# Composer
 vendor/
-node_modules/
-npm-debug.log
+/composer.phar
 
 # PHPUnit
-.phpunit.result.cache
+/.phpunit.cache/
+.phpunit.result.*
+/coverage/
 
-# Laravel 4 specific
-bootstrap/compiled.php
-app/storage/
-
-# Laravel 5 & Lumen specific
-public/storage
-public/hot
-storage/*.key
-.env.*.php
-.env.php
+# Local configuration and credentials
 .env
-Homestead.yaml
-Homestead.json
+.env.*
+auth.json
+/docs/private/
 
-# Rocketeer PHP task runner and deployment package. https://github.com/rocketeers/rocketeer
-.rocketeer/
+# Logs
+php_errors.log
+error_log
 
-# IntelliJ project files
+# IDE
+.idea/
+.vscode/
 *.iml
 *.iws
 *.ipr
-.idea/
-
-#VS code
-.vscode/
 
 # OS
 .DS_Store
-
-
-# Docker
-!docker/**/.env
+Thumbs.db
