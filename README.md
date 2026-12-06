@@ -1,14 +1,16 @@
 # PHP EnumEx
 
 [![Latest Stable Version](https://img.shields.io/packagist/v/notonza/php-enumex)](https://packagist.org/packages/notonza/php-enumex)
-
-<sub>v3.0.0 released on December 3, 2026 (123).</sub>
+<br><sup>v3.0.0 released on December 3, 2026 (123).</sup>
 
 **Same enum, different behavior.**
 
-EnumEx (pronounced "enum-E-X", or simply "enum-ex") stands for **Enum Extension**, bringing extra flexibility and expressiveness to PHP enums.
+EnumEx stands for **Enum Extension**, bringing extra flexibility and expressiveness to PHP enums.
+<br><sup>pronounced: [ "enum-E-X" | "enum-ex" | "enumex" | whatever ]</sup>
+<br>
 
 Native enum extensions, collections, composites, reusable enum traits, and [class-based enums](README-ClassBased.md) for PHP >= 8.4.
+<br><br>
 
 **Playing with bits**
 
@@ -59,53 +61,85 @@ $hex->fromName($name)->format();     // '0x100000'
 $units->fromName($name)->value();    // 1048576
 ```
 
-```php
-use Notonza\PhpEnumEx\Extension\Case\EnumCase;
-use Notonza\PhpEnumEx\Extension\Collection\EnumCollection;
+<a id="playing-with-combinations"></a>
 
-enum FilePermission: int {
-    case READ    = 1 << 0;
-    case WRITE   = 1 << 1;
-    case EXECUTE = 1 << 2;
+**Playing with combinations**
+
+```php
+use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
+use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
+use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+
+enum PaymentStatus {
+    case Pending;
+    case Paid;
 }
 
-/** @extends EnumCase<FilePermission> */
-final readonly class PermissionCheck extends EnumCase {
+enum StockStatus {
+    case Unavailable;
+    case Reserved;
+    case Deducted;
+}
+
+enum ShipmentStatus {
+    case Pending;
+    case Shipped;
+}
+
+final readonly class OrderState extends EnumComposite {
 
     public function __construct(
-        FilePermission $permission,
-        private int    $mask,
+        public PaymentStatus  $payment,
+        public StockStatus    $stock,
+        public ShipmentStatus $shipment,
     ) {
-        parent::__construct($permission);
+        parent::__construct(
+            CompositeOrder::Insensitive,
+            CompositeDuplicates::Reject,
+            $payment,
+            $stock,
+            $shipment,
+        );
     }
 
-    public function isGranted(): bool {
-        $flag = $this->unwrap()->value;
-
-        return ($this->mask & $flag) === $flag;
+    public function label(): string {
+        return match ([$this->payment, $this->stock, $this->shipment]) {
+            [PaymentStatus::Pending, StockStatus::Reserved,    ShipmentStatus::Pending] => 'Awaiting payment',
+            [PaymentStatus::Paid,    StockStatus::Unavailable, ShipmentStatus::Pending] => 'Awaiting stock',
+            [PaymentStatus::Paid,    StockStatus::Reserved,    ShipmentStatus::Pending] => 'Ready to ship',
+            [PaymentStatus::Paid,    StockStatus::Deducted,    ShipmentStatus::Shipped] => 'Shipped',
+            default                                                                     => 'Requires attention',
+        };
     }
 }
 
-$mask = FilePermission::READ->value
-      | FilePermission::WRITE->value;
+$order = new OrderState(
+    PaymentStatus::Paid,
+    StockStatus::Reserved,
+    ShipmentStatus::Pending,
+);
 
-$checks = EnumCollection::of(FilePermission::class)
-    ->wrapCasesAs(
-        fn (FilePermission $case)
-            => new PermissionCheck($case, $mask),
-    );
+$another = new OrderState(
+    PaymentStatus::Paid,
+    StockStatus::Reserved,
+    ShipmentStatus::Pending,
+);
 
-// Context-specific selection
-$granted = $checks->filter(fn (PermissionCheck $case): bool => $case->isGranted());
-$denied  = $checks->reject(fn (PermissionCheck $case): bool => $case->isGranted());
+$order->label(); // 'Ready to ship'
+$order->has(PaymentStatus::Paid);     // true
+$order->has(ShipmentStatus::Shipped); // false
 
-array_keys($granted); // ['READ', 'WRITE']
-array_keys($denied);  // ['EXECUTE']
+$order === $another;      // false
+$order->equals($another); // true
 ```
+
+Compose independent enum cases into one domain value with its own behavior and structural equality. See [OrderState](https://github.com/gachakra/php-enumex/blob/465f581a14e3eea936f286096de3c28c80c709c0/examples/NativeExtension/Composite/OrderState.php) for the runnable example.
 
 ## Core native enum abstractions
 
 EnumEx currently provides three complementary abstractions for working with native enums without changing their definitions. All three abstractions support inheritance in addition to composition. This combination enables powerful and expressive domain modeling.
+
+<br>
 
 **Case** — [`EnumCase`](#native-enum-extensions)
 
@@ -150,6 +184,8 @@ $case = EnumCase::of(OrderStatus::Paid);
 $case->is(OrderStatus::Paid); // true
 ```
 
+<br>
+
 **Collection** — [`EnumCollection`](#native-enum-collections)
 
 Work with all declared cases of one native enum, optionally applying a shared wrapper factory for context-specific behavior.
@@ -185,6 +221,8 @@ flowchart LR
 $collection = EnumCollection::of(OrderStatus::class);
 array_keys($collection->except([OrderStatus::Cancelled])); // ['Paid', 'Pending']
 ```
+
+<br>
 
 **Composite** — [`EnumComposite`](#native-enum-composites)
 
@@ -304,6 +342,8 @@ docker compose exec php bash
 See [Running examples in Docker](#running-examples-in-docker) for requirements and further instructions.
 
 ## Choosing an approach
+
+Extend your own enums with reusable traits, or compose new behavior around existing enums without modifying their definitions. Start with lightweight enum operations and use composition and inheritance for richer domain modeling when needed.
 
 | Approach | When to use it |
 | --- | --- |
@@ -766,23 +806,22 @@ The existing extension is reused without changing native case identity. See [Com
 
 ### 6. Decisions based on combinations of enum cases
 
-Some business rules depend on several independent enumerated conditions. For example, a cancellation policy may depend on both order status and user role. The rules can be expressed as a decision table:
+The [order state example](#playing-with-combinations) above combines payment, stock and shipment status into one value. Its typed constructor establishes one case per domain role, while its match expression supplies application-specific behavior.
 
-| Order status | Admin | Guest |
-| --- | --- | --- |
-| Pending | Allowed | Allowed |
-| Paid | Allowed | Denied |
+A different combination can represent a later state:
 
 ```php
-$admin = new OrderStatusPolicy(OrderStatus::Paid, UserRole::Admin);
-$guest = new OrderStatusPolicy(OrderStatus::Paid, UserRole::Guest);
+$shipped = new OrderState(
+    PaymentStatus::Paid,
+    StockStatus::Deducted,
+    ShipmentStatus::Shipped,
+);
 
-$admin->canCancel(); // true
-$guest->canCancel(); // false
-$admin->equals($guest); // false
+$shipped->label();        // 'Shipped'
+$order->equals($shipped); // false
 ```
 
-A native enum method or a policy service is sufficient when only the predicate is needed. A composite is useful when the combination itself must also be carried, compared, or inspected as one value. EnumComposite represents one combination, not the decision table itself. See [Domain-specific composites](#domain-specific-composites) for the implementation.
+A native enum method, a readonly class or a policy service may be sufficient when only the decision is needed. A composite is useful when the combination itself must also be carried, compared or inspected as one value. EnumComposite represents one combination, not a decision table. See [Domain-specific composites](#domain-specific-composites).
 
 ### 7. File permissions: same enum, different context
 
@@ -1105,42 +1144,24 @@ See [membership, access and serialization contracts](https://github.com/gachakra
 
 ### Domain-specific composites
 
-A subclass can name the roles of its components and add behavior. Continuing the [decision table example](#6-decisions-based-on-combinations-of-enum-cases), reuse OrderStatus from the presentation example and define UserRole:
+The opening OrderState example shows how a subclass can name the roles of its components and add domain-specific behavior. Use typed properties when roles matter. All retained cases participate in structural comparison; the duplicate policy alone does not enforce one case per enum type.
+
+Because OrderState selects order-insensitive comparison, a standard composite retaining the same cases in a different order is structurally equal:
 
 ```php
-enum UserRole {
-    case Admin;
-    case Guest;
-}
+$reversed = EnumComposite::as(CompositeOrder::Insensitive)->of(
+    ShipmentStatus::Pending,
+    StockStatus::Reserved,
+    PaymentStatus::Paid,
+);
 
-final readonly class OrderStatusPolicy extends EnumComposite {
-
-    public function __construct(
-        public OrderStatus $status,
-        public UserRole    $role,
-    ) {
-        parent::__construct(
-            CompositeOrder::Insensitive,
-            CompositeDuplicates::Reject,
-            $status,
-            $role,
-        );
-    }
-
-    public function canCancel(): bool {
-        return match ([$this->status, $this->role]) {
-            [OrderStatus::Pending, UserRole::Admin] => true,
-            [OrderStatus::Pending, UserRole::Guest] => true,
-            [OrderStatus::Paid, UserRole::Admin]    => true,
-            default                                 => false,
-        };
-    }
-}
+$order->equals($reversed);        // true
+$order->equalsExactly($reversed); // false
 ```
 
-Use the typed properties when the roles matter. Both cases participate in structural comparison. See [domain-specific composites](https://github.com/gachakra/php-enumex/blob/5c5a1c99e403fd59c5fd692e798ac005dfaa7de2/docs/api/enum-composite.md#domain-specific-composites) for subclass and factory contracts.
+Structural equality does not compare subclass identity or extra state. Both order policies preserve input order. See [domain-specific composites](https://github.com/gachakra/php-enumex/blob/5c5a1c99e403fd59c5fd692e798ac005dfaa7de2/docs/api/enum-composite.md#domain-specific-composites) for subclass and factory contracts.
 
-See [EnumComposite](https://github.com/gachakra/php-enumex/blob/21843ce4cc3856c09260422236763ce2a54c3fc8/examples/NativeExtension/Composite/EnumComposite.php) for runnable examples, including typed subclasses, dynamic requirements and duplicate rejection.
+See [OrderState](https://github.com/gachakra/php-enumex/blob/465f581a14e3eea936f286096de3c28c80c709c0/examples/NativeExtension/Composite/OrderState.php) for the runnable order state example, and [EnumComposite](https://github.com/gachakra/php-enumex/blob/21843ce4cc3856c09260422236763ce2a54c3fc8/examples/NativeExtension/Composite/EnumComposite.php) for additional examples, including an order status and user role policy, dynamic requirements and duplicate rejection.
 
 ## Native Enum Traits
 
@@ -1268,7 +1289,7 @@ After [setting up your development environment](#local-development-from-a-git-ch
 php -d zend.assertions=1 examples/NativeExtension/Presentation/OrderStatus.php
 ```
 
-See the [complete example list](https://github.com/gachakra/php-enumex/blob/5c5a1c99e403fd59c5fd692e798ac005dfaa7de2/docs/development/examples.md). Examples are not included in Composer dist archives.
+See the [complete example list](https://github.com/gachakra/php-enumex/blob/465f581a14e3eea936f286096de3c28c80c709c0/docs/development/examples.md). Examples are not included in Composer dist archives.
 
 ### Running examples in Docker
 
