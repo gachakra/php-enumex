@@ -16,5 +16,6 @@ These records capture the motivation and decisions behind PHP EnumEx, including 
 | [0010](0010-composite-enum-cases.md) | Explore a composite of native enum cases | Accepted |
 | [0011](0011-mapping-and-qualified-formatting.md) | Explicit mapping and qualified formatting APIs | Accepted |
 | [0012](0012-organize-native-enum-extensions.md) | Organize native enum extensions by concept | Accepted |
+| [0013](0013-inherited-construction-factories.md) | Consider inherited construction factories | Proposed |
 
 Accepted means the architectural direction has been agreed. Open implementation details are identified separately and must not be treated as finalized API contracts. Amend or supersede these records when decisions change.
