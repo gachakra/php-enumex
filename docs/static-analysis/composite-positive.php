@@ -6,7 +6,10 @@ namespace EnumExStaticAnalysisComposite;
 
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
+use InvalidArgumentException;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
+use UnitEnum;
 use function PHPStan\Testing\assertType;
 
 enum Status {
@@ -32,12 +35,52 @@ final readonly class Policy extends EnumComposite {
     }
 }
 
+final readonly class InheritedPolicy extends EnumComposite {
+    use InheritedCompositeFactories;
+
+    public function __construct(
+        public Status $status,
+        public Role   $role,
+    ) {
+        parent::__construct(
+            CompositeOrder::Insensitive,
+            CompositeDuplicates::Reject,
+            $status,
+            $role,
+        );
+    }
+
+    /** @param list<UnitEnum> $cases */
+    protected static function createComposite(
+        ?CompositeOrder      $order,
+        ?CompositeDuplicates $duplicates,
+        array                $cases,
+    ): static {
+        if (($order !== null && $order !== CompositeOrder::Insensitive)
+            || ($duplicates !== null && $duplicates !== CompositeDuplicates::Reject)) {
+            throw new InvalidArgumentException('Incompatible policies');
+        }
+
+        if (count($cases) !== 2) {
+            throw new InvalidArgumentException('Expected two cases');
+        }
+
+        [$status, $role] = $cases;
+
+        if (!$status instanceof Status || !$role instanceof Role) {
+            throw new InvalidArgumentException('Expected status and role');
+        }
+
+        return new self($status, $role);
+    }
+}
+
 $standard = EnumComposite::of(Status::Paid, Role::Admin);
 $builder = EnumComposite::as(CompositeOrder::Insensitive);
 $custom = new Policy(Status::Paid, Role::Admin);
 
 assertType('Notonza\PhpEnumEx\Extension\Composite\EnumComposite', $standard);
-assertType('Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder', $builder);
+assertType('Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder<Notonza\PhpEnumEx\Extension\Composite\EnumComposite>', $builder);
 assertType('Notonza\PhpEnumEx\Extension\Composite\EnumComposite', $builder->of(Status::Paid, Role::Admin));
 assertType('Notonza\PhpEnumEx\Extension\Composite\EnumComposite', Policy::of(Status::Paid, Role::Admin));
 assertType('Notonza\PhpEnumEx\Extension\Composite\EnumComposite', Policy::as()->of(Status::Paid, Role::Admin));
@@ -55,3 +98,13 @@ foreach ($standard as $index => $case) {
 assertType('EnumExStaticAnalysisComposite\Status', $custom->status);
 assertType('EnumExStaticAnalysisComposite\Role', $custom->role);
 assertType('bool', $custom->equals($standard));
+
+$inherited = InheritedPolicy::of(Status::Paid, Role::Admin);
+$inheritedBuilder = InheritedPolicy::as(CompositeOrder::Insensitive, CompositeDuplicates::Reject);
+$inheritedBuilt = $inheritedBuilder->of(Status::Paid, Role::Admin);
+
+assertType('EnumExStaticAnalysisComposite\InheritedPolicy', $inherited);
+assertType('Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder<EnumExStaticAnalysisComposite\InheritedPolicy>', $inheritedBuilder);
+assertType('EnumExStaticAnalysisComposite\InheritedPolicy', $inheritedBuilt);
+assertType('EnumExStaticAnalysisComposite\Status', $inheritedBuilt->status);
+assertType('EnumExStaticAnalysisComposite\Role', $inherited->role);
