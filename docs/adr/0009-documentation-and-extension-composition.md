@@ -98,3 +98,13 @@ Working with enums regardless of their type is a separate common-feature section
 ## v3 release preparation (2026-12-03)
 
 The documentation and executable composition example were reviewed and merged in PR #17; subsequent PRs #18, #20 and #21 aligned the examples with the reviewed API, coding style and namespaces. The implemented documentation approach is accepted for v3. Future concepts discussed in this record are not thereby accepted as public APIs. Earlier pending-review language records the state at that stage of the discussion.
+
+## Follow-up (2026-12-07): utilities and abstractions
+
+The documentation should distinguish two complementary aspects of EnumEx. Enum utilities provide a lightweight way to operate on native enums. Enum abstractions allow applications to compose meaning, context, behavior and structures around native cases. Reusable traits can extend an enum definition that the application owns; composition can add behavior around an existing enum without modifying its declaration. Inheritance remains available for domain-specific types. Prefer the smallest abstraction that expresses the intended contract.
+
+The README improvement candidate in PR #29 pairs "Playing with bits" (the existing ByteUnit wrappers) with "Playing with combinations" (a domain-specific OrderState constructed from payment, stock and shipment cases). It demonstrates a native match expression alongside inherited membership and structural equality rather than presenting a multi-case match as a feature supplied by EnumEx. Keep the full FilePermission example in Useful patterns, avoid duplicate explanations, retain the author's presentation choices and provide an independently runnable example.
+
+Practical examples should address genuine application needs, such as input lookup, selection, context-dependent presentation, projection or reusable domain behavior. Separate demonstrated use cases from claims of adoption of EnumEx or any proposed abstraction. Do not claim that a feature is unique without evidence, or copy another application's source merely to provide a sample. Compare native PHP and existing facilities first.
+
+The README candidate remains subject to its own review. PR #30 separately explores subtype-aware composite construction; do not document an unaccepted or unreleased factory as part of an already released API. Consider showing both direct and two-stage factories in a subsequent approved documentation change after the construction contract is verified. The accepted v3 documentation decisions above are preserved; this follow-up does not accept any new public API.
