@@ -75,6 +75,34 @@ final readonly class InheritedPolicy extends EnumComposite {
     }
 }
 
+/** @phpstan-consistent-constructor */
+readonly class CompositeFamily extends EnumComposite {
+    use InheritedCompositeFactories;
+
+    public function __construct(
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        UnitEnum         ...$cases,
+    ) {
+        parent::__construct($order, $duplicates, ...$cases);
+    }
+
+    /** @param list<UnitEnum> $cases */
+    protected static function createComposite(
+        ?CompositeOrder      $order,
+        ?CompositeDuplicates $duplicates,
+        array                $cases,
+    ): static {
+        return new static(
+            $order ?? CompositeOrder::Insensitive,
+            $duplicates ?? CompositeDuplicates::Remove,
+            ...$cases,
+        );
+    }
+}
+
+final readonly class FamilyChild extends CompositeFamily {}
+
 $standard = EnumComposite::of(Status::Paid, Role::Admin);
 $builder = EnumComposite::as(CompositeOrder::Insensitive);
 $custom = new Policy(Status::Paid, Role::Admin);
@@ -108,3 +136,13 @@ assertType('Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder<EnumExSta
 assertType('EnumExStaticAnalysisComposite\InheritedPolicy', $inheritedBuilt);
 assertType('EnumExStaticAnalysisComposite\Status', $inheritedBuilt->status);
 assertType('EnumExStaticAnalysisComposite\Role', $inherited->role);
+
+$familyBuilder = CompositeFamily::as();
+$childBuilder  = FamilyChild::as();
+
+assertType('EnumExStaticAnalysisComposite\CompositeFamily', CompositeFamily::of(Status::Paid));
+assertType('Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder<EnumExStaticAnalysisComposite\CompositeFamily>', $familyBuilder);
+assertType('EnumExStaticAnalysisComposite\CompositeFamily', $familyBuilder->of(Status::Paid));
+assertType('EnumExStaticAnalysisComposite\FamilyChild', FamilyChild::of(Status::Paid));
+assertType('Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder<EnumExStaticAnalysisComposite\FamilyChild>', $childBuilder);
+assertType('EnumExStaticAnalysisComposite\FamilyChild', $childBuilder->of(Status::Paid));
