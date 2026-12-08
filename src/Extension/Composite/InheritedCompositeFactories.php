@@ -11,6 +11,8 @@ use UnitEnum;
  *
  * The subclass supplies the construction contract through createComposite().
  * The standard EnumComposite factories remain unchanged for other subclasses.
+ * The hook is trusted to enforce domain invariants and honor explicit policies.
+ * The PHPStan requirement is a static-analysis constraint, not a native trait restriction.
  *
  * @phpstan-require-extends EnumComposite
  */
@@ -18,18 +20,22 @@ trait InheritedCompositeFactories {
 
     /**
      * Creates a domain-specific composite using its own default policies.
+     * The hook must validate the input and construct a valid domain value.
+     * The factory checks base initialization, not arbitrary subclass invariants.
      *
      * Example:
      * OrderStatusPolicy::of(OrderStatus::Paid, UserRole::Admin);
      * // OrderStatusPolicy wrapping the two supplied cases
      */
     final public static function of(UnitEnum ...$cases): static {
-        return static::createComposite(null, null, array_values($cases));
+        return self::createInitializedComposite(null, null, array_values($cases));
     }
 
     /**
      * Captures explicitly requested policies in a reusable subtype-aware factory.
      * Null or omitted policies are resolved by the subclass when of() is called.
+     * The hook must honor or reject explicit policies; the factory does not reapply them.
+     * The same base initialization check as the direct factory runs at of().
      *
      * Example:
      * OrderStatusPolicy::as(CompositeOrder::Insensitive, CompositeDuplicates::Reject)
@@ -42,12 +48,14 @@ trait InheritedCompositeFactories {
         ?CompositeDuplicates $duplicates = null,
     ): EnumCompositeBuilder {
         return new EnumCompositeBuilder(
-            static fn (array $cases) => static::createComposite($order, $duplicates, $cases),
+            static fn (array $cases) => self::createInitializedComposite($order, $duplicates, $cases),
         );
     }
 
     /**
      * Constructs the called subtype through its normal constructor or factory.
+     * The native static return type guarantees the returned type, not its initialized state.
+     * Call the parent constructor and satisfy all domain invariants before returning.
      *
      * Null denotes an unspecified policy. Resolve it to a domain default.
      * Honor explicitly requested policies or reject them when incompatible.
@@ -62,4 +70,16 @@ trait InheritedCompositeFactories {
         ?CompositeDuplicates $duplicates,
         array                $cases,
     ): static;
+
+    /** @param list<UnitEnum> $cases */
+    private static function createInitializedComposite(
+        ?CompositeOrder      $order,
+        ?CompositeDuplicates $duplicates,
+        array                $cases,
+    ): static {
+        $composite = static::createComposite($order, $duplicates, $cases);
+        $composite->unwrap();
+
+        return $composite;
+    }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\NativeExtension;
 
 use InvalidArgumentException;
+use LogicException;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
@@ -79,7 +80,7 @@ final readonly class DispatchState extends EnumComposite {
     }
 }
 
-final readonly class ConfigurableComposite extends EnumComposite {
+readonly class ConfigurableComposite extends EnumComposite {
     use InheritedCompositeFactories;
 
     /** @param list<UnitEnum> $cases */
@@ -88,11 +89,53 @@ final readonly class ConfigurableComposite extends EnumComposite {
         ?CompositeDuplicates $duplicates,
         array                $cases,
     ): static {
-        return new self(
+        return new static(
             $order ?? CompositeOrder::Insensitive,
             $duplicates ?? CompositeDuplicates::Remove,
             ...$cases,
         );
+    }
+}
+
+final readonly class SpecializedComposite extends ConfigurableComposite {}
+
+final readonly class PaymentComposite extends ConfigurableComposite {
+
+    public function __construct(public DispatchPayment $payment) {
+        parent::__construct(CompositeOrder::Sensitive, CompositeDuplicates::Reject, $payment);
+    }
+
+    /** @param list<UnitEnum> $cases */
+    protected static function createComposite(
+        ?CompositeOrder      $order,
+        ?CompositeDuplicates $duplicates,
+        array                $cases,
+    ): static {
+        if (($order !== null && $order !== CompositeOrder::Sensitive)
+            || ($duplicates !== null && $duplicates !== CompositeDuplicates::Reject)) {
+            throw new InvalidArgumentException('PaymentComposite requires Sensitive + Reject');
+        }
+
+        if (count($cases) !== 1 || !$cases[0] instanceof DispatchPayment) {
+            throw new InvalidArgumentException('Expected one payment case');
+        }
+
+        return new self($cases[0]);
+    }
+}
+
+final readonly class UninitializedComposite extends EnumComposite {
+    use InheritedCompositeFactories;
+
+    public function __construct() {}
+
+    /** @param list<UnitEnum> $cases */
+    protected static function createComposite(
+        ?CompositeOrder      $order,
+        ?CompositeDuplicates $duplicates,
+        array                $cases,
+    ): static {
+        return new self();
     }
 }
 
@@ -131,6 +174,63 @@ final class InheritedCompositeFactoriesTest extends TestCase {
         $this->assertSame(EnumComposite::class, $standard::class);
         $this->assertTrue($direct->equals($standard));
         $this->assertFalse($direct->equalsExactly($standard));
+    }
+
+    public function testFurtherDerivedFactoryAndBuilderBinding(): void {
+        $a = DispatchPayment::Paid;
+        $b = DispatchStock::Reserved;
+
+        $parentBuilder = ConfigurableComposite::as(CompositeOrder::Sensitive, CompositeDuplicates::Preserve);
+        $childBuilder  = SpecializedComposite::as(CompositeOrder::Insensitive, CompositeDuplicates::Remove);
+        $direct        = SpecializedComposite::of($a, $b, $a);
+        $first         = $childBuilder->of($a, $b, $a);
+        $parent        = $parentBuilder->of($a, $b, $a);
+        $second        = $childBuilder->of($b, $a, $b);
+
+        $this->assertSame(SpecializedComposite::class, $direct::class);
+        $this->assertSame(SpecializedComposite::class, $first::class);
+        $this->assertSame(ConfigurableComposite::class, $parent::class);
+        $this->assertSame(SpecializedComposite::class, $second::class);
+        $this->assertTrue($direct->equals($first));
+        $this->assertSame([$a, $b], $first->unwrap());
+        $this->assertSame([$a, $b, $a], $parent->unwrap());
+        $this->assertSame([$b, $a], $second->unwrap());
+        $this->assertSame(CompositeOrder::Sensitive, $parent->order());
+        $this->assertSame(CompositeOrder::Insensitive, $second->order());
+        $this->assertNotSame($first, $second);
+    }
+
+    public function testFurtherDerivedClassWithOwnConstructionHook(): void {
+        $direct  = PaymentComposite::of(DispatchPayment::Paid);
+        $builder = PaymentComposite::as(CompositeOrder::Sensitive, CompositeDuplicates::Reject);
+        $built   = $builder->of(DispatchPayment::Pending);
+
+        $this->assertSame(PaymentComposite::class, $direct::class);
+        $this->assertSame(PaymentComposite::class, $built::class);
+        $this->assertSame(DispatchPayment::Paid, $direct->payment);
+        $this->assertSame(DispatchPayment::Pending, $built->payment);
+        $this->assertSame([DispatchPayment::Pending], $built->unwrap());
+        $this->assertSame(CompositeOrder::Sensitive, $built->order());
+
+        $this->expectException(InvalidArgumentException::class);
+        $builder->of(DispatchStock::Reserved);
+    }
+
+    #[DataProvider('factoryEntryPoints')]
+    public function testRejectsUninitializedHookResult(bool $builder): void {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('must call parent::__construct()');
+
+        if ($builder) {
+            UninitializedComposite::as()->of(DispatchPayment::Paid);
+        } else {
+            UninitializedComposite::of(DispatchPayment::Paid);
+        }
+    }
+
+    public static function factoryEntryPoints(): iterable {
+        yield 'direct' => [false];
+        yield 'builder' => [true];
     }
 
     public function testNamedVariadicKeysAreNotDomainRoles(): void {
