@@ -10,6 +10,8 @@ use InvalidArgumentException;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
+use UnitEnum;
 
 enum Country {
     case Japan;
@@ -33,6 +35,7 @@ enum Requirement {
 }
 
 final readonly class OrderStatusPolicy extends EnumComposite {
+    use InheritedCompositeFactories;
 
     public function __construct(
         public OrderStatus $status,
@@ -44,6 +47,30 @@ final readonly class OrderStatusPolicy extends EnumComposite {
             $status,
             $role,
         );
+    }
+
+    /** @param list<UnitEnum> $cases */
+    protected static function createComposite(
+        ?CompositeOrder      $order,
+        ?CompositeDuplicates $duplicates,
+        array                $cases,
+    ): static {
+        if (($order !== null && $order !== CompositeOrder::Insensitive)
+            || ($duplicates !== null && $duplicates !== CompositeDuplicates::Reject)) {
+            throw new InvalidArgumentException('OrderStatusPolicy requires Insensitive + Reject');
+        }
+
+        if (count($cases) !== 2) {
+            throw new InvalidArgumentException('OrderStatusPolicy requires two cases');
+        }
+
+        [$status, $role] = $cases;
+
+        if (!$status instanceof OrderStatus || !$role instanceof UserRole) {
+            throw new InvalidArgumentException('Expected an order status followed by a user role');
+        }
+
+        return new self($status, $role);
     }
 
     public function canCancel(): bool {
@@ -94,8 +121,15 @@ $requirements = EnumComposite::as(
 assert(count($requirements) === 3);
 assert($requirements->hasAll(Requirement::IdentityVerification, Requirement::AddressVerification));
 
-$policy = new OrderStatusPolicy(OrderStatus::Paid, UserRole::Admin);
-$guest  = new OrderStatusPolicy(OrderStatus::Paid, UserRole::Guest);
+$policy = OrderStatusPolicy::of(OrderStatus::Paid, UserRole::Admin);
+$factory = OrderStatusPolicy::as(CompositeOrder::Insensitive, CompositeDuplicates::Reject);
+$guest = $factory->of(OrderStatus::Paid, UserRole::Guest);
+$another = $factory->of(OrderStatus::Paid, UserRole::Admin);
+
+assert($policy->equals($another));
+assert($policy !== $another);
+assert($another->canCancel());
+assert($policy->status === OrderStatus::Paid);
 
 assert($policy->canCancel());
 assert(!$guest->canCancel());
@@ -118,4 +152,12 @@ try {
     throw new \LogicException('Expected duplicate rejection');
 } catch (InvalidArgumentException) {
     // The duplicate was rejected rather than silently removed.
+}
+
+try {
+    OrderStatusPolicy::as(duplicates: CompositeDuplicates::Preserve)
+        ->of(OrderStatus::Paid, UserRole::Admin);
+    throw new \LogicException('Expected incompatible policy rejection');
+} catch (InvalidArgumentException) {
+    // An explicit policy is never silently replaced by the domain default.
 }
