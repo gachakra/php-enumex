@@ -1296,4 +1296,8 @@ Through `EnumCase`, `EnumCollection`, `EnumComposite` and reusable traits, EnumE
 
 The original [class-based Enum](README-ClassBased.md) also remains part of EnumEx, enabling forms of expression that native enums cannot provide.
 
+## About Notonza
+
+PHP EnumEx is an open-source project by [Notonza](https://notonza.dev).
+
 I call it いーなめ
