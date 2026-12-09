@@ -47,9 +47,9 @@ trait InheritedCompositeFactories {
         ?CompositeOrder      $order = null,
         ?CompositeDuplicates $duplicates = null,
     ): EnumCompositeBuilder {
-        return new EnumCompositeBuilder(
-            static fn (array $cases) => self::createInitializedComposite($order, $duplicates, $cases),
-        );
+        $factory = static fn (array $cases) => self::createInitializedComposite($order, $duplicates, $cases);
+
+        return new EnumCompositeBuilder($factory);
     }
 
     /**
