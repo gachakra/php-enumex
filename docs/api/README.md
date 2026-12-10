@@ -8,7 +8,7 @@ The public APIs are organized by approach:
 | --- | --- |
 | `Notonza\PhpEnumEx\Extension\Case` | `EnumCase` |
 | `Notonza\PhpEnumEx\Extension\Collection` | `EnumCollection` |
-| `Notonza\PhpEnumEx\Extension\Composite` | `EnumComposite`, `EnumCompositeBuilder`, `CompositeOrder`, and `CompositeDuplicates` |
+| `Notonza\PhpEnumEx\Extension\Composite` | `EnumComposite`, `EnumCompositeBuilder`, `CompositeOrder`, `CompositeDuplicates`, and `InheritedCompositeFactories` |
 | `Notonza\PhpEnumEx\EnumTraits` | `EnumMethods` and `EnumCollections` |
 | `Notonza\PhpEnumEx\ClassBased` | Original class-based Enum and its exceptions |
 

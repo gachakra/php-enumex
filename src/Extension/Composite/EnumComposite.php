@@ -70,7 +70,8 @@ readonly class EnumComposite implements Countable, IteratorAggregate {
 
     /**
      * Creates a standard composite with order sensitivity and duplicate preservation.
-     * Always returns a standard EnumComposite, not an instance of a calling subclass.
+     * The inherited standard implementation returns EnumComposite even through a subclass.
+     * A subclass may opt in to InheritedCompositeFactories for subtype-specific creation.
      *
      * Example:
      * EnumComposite::of(Country::Japan, Country::France, Country::Japan);
@@ -78,7 +79,7 @@ readonly class EnumComposite implements Countable, IteratorAggregate {
      * EnumComposite::of(OrderStatus::Paid, UserRole::Admin);
      * // Composite retaining [OrderStatus::Paid, UserRole::Admin]
      */
-    final public static function of(UnitEnum ...$cases): self {
+    public static function of(UnitEnum ...$cases): self {
         return new self(
             CompositeOrder::Sensitive,
             CompositeDuplicates::Preserve,
@@ -98,8 +99,10 @@ readonly class EnumComposite implements Countable, IteratorAggregate {
      * $countries->unwrap(); // [Country::Japan, Country::France]
      * EnumComposite::as(duplicates: CompositeDuplicates::Reject)
      *     ->of(Country::Japan, Country::Japan); // throws InvalidArgumentException
+     *
+     * @return EnumCompositeBuilder<EnumComposite>
      */
-    final public static function as(
+    public static function as(
         CompositeOrder      $order = CompositeOrder::Sensitive,
         CompositeDuplicates $duplicates = CompositeDuplicates::Preserve,
     ): EnumCompositeBuilder {
