@@ -178,11 +178,11 @@ $verseChorus = $arrangements->of(
     SongSection::Verse, SongSection::Chorus,
 );
 
-$framedSong = $arrangements->of(
+$framedSong = $arrangements->of(...[
     SongSection::Intro,
     ...$verseChorus->unwrap(),
     SongSection::Outro,
-);
+]);
 
 $bridgeSong = $arrangements->of(
     SongSection::Verse, SongSection::Chorus,
