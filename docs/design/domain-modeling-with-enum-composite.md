@@ -140,7 +140,7 @@ Distinguish structural input validation (allowed enum types, roles, arity, selec
 
 ## 6. Candidate examples and their domain contracts
 
-The following are a backlog of examples. The sixteen implemented examples are linked below; MusicArrangement remains a candidate. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
+The following are a backlog of examples. Seventeen executable examples are linked below. OrderState is implemented separately in PR #29; reuse it rather than duplicating it. Together these cover the eighteen entries in the original example backlog. Prefer domain-specific variable names over names describing the policy.
 
 | Candidate | Intended model and behavior |
 | --- | --- |
@@ -189,8 +189,9 @@ The prices, campaigns and workshop rules are fictional. These scripts do not imp
 - [PaymentRecovery](../../examples/NativeExtension/Composite/PaymentRecovery.php): validate alternating observed authorization results and recovery actions, distinguish the last observed outcome from an action awaiting a result, and preserve repeated results and actions. A later authorization does not resolve an earlier timeout or authorize another attempt.
 - [TravelPackage](../../examples/NativeExtension/Composite/TravelPackage.php): compare unordered transport and accommodation bundles including service quantities, recognize exact named templates, and derive independent illustrative benefits using containment. This is not an itinerary, booking, pricing or fulfillment system.
 - [CharacterBuild](../../examples/NativeExtension/Composite/CharacterBuild.php): compose weapons, shields and learned abilities into a valid unordered loadout, calculate additive statistics and combination bonuses, and distinguish permitted repeated gear from forbidden repeated abilities. Hand capacity is checked without modeling individual hand positions.
+- [MusicArrangement](../../examples/NativeExtension/Composite/MusicArrangement.php): represent ordered song sections or abstract themes, recognize exact illustrative templates, count changes between adjacent labels and distinguish a return to a section from consecutive repetitions. A form label is not the identity of a musical work.
 
-All thirteen models use the existing opt-in factories. Rules, estimates and scores are illustrative, not actual approval, inspection, processing, identity or game-system requirements.
+All fourteen models use the existing opt-in factories. Rules, estimates and scores are illustrative, not actual approval, inspection, processing, identity or game-system requirements.
 
 ### Illustrative configurations
 
@@ -209,6 +210,7 @@ All thirteen models use the existing opt-in factories. Rules, estimates and scor
 | PaymentRecovery | $retryThenSwitch (Sensitive + Preserve), $switchThenRetry (Sensitive + Preserve) |
 | TravelPackage | $railStay (Insensitive + Preserve), $multiServicePackage (Insensitive + Preserve) |
 | CharacterBuild | $dualDaggers (Insensitive + Preserve), $flameblade (Insensitive + Preserve) |
+| MusicArrangement | $aaba (Sensitive + Preserve), $bridgeSong (Sensitive + Preserve) |
 
 These choices are examples, not requirements to support all six combinations in every subtype. A subclass using InheritedCompositeFactories must resolve omitted policies to domain defaults and honor or reject explicit ones. Do not silently replace a policy. Use typed constructors for fixed roles when appropriate.
 
@@ -224,6 +226,7 @@ These choices are examples, not requirements to support all six combinations in 
 - Promotion compatibility does not establish customer eligibility, monetary stacking order, or redemption authorization. A repeated coupon type is not necessarily a duplicate physical coupon.
 - CharacterBuild represents a fictional valid loadout, not inventory item identity, equipment positioning, an optimizer or a combat simulator. Category-specific multiplicity constraints are domain invariants, not a global duplicate policy.
 - Mahjong needs bounded tile counts, decomposition, special hands and contextual scoring rules; the composite is not a complete game engine.
+- MusicArrangement uses a single section vocabulary per sketch. Exact template recognition and returns of labels do not establish melody, harmony, duration, performance or identity of a musical work.
 
 ## 7. Composing composites
 

@@ -25,6 +25,7 @@ php -d zend.assertions=1 examples/NativeExtension/Composite/IncidentPattern.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/PaymentRecovery.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/TravelPackage.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/CharacterBuild.php
+php -d zend.assertions=1 examples/NativeExtension/Composite/MusicArrangement.php
 php -d zend.assertions=1 examples/NativeExtension/External/PaymentStatus.php
 php -d zend.assertions=1 examples/NativeExtension/Inheritance/Permission.php
 php -d zend.assertions=1 examples/NativeExtension/Strategies/AirmailPostage.php
