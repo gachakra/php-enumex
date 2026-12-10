@@ -140,7 +140,7 @@ Distinguish structural input validation (allowed enum types, roles, arity, selec
 
 ## 6. Candidate examples and their domain contracts
 
-The following are a backlog of examples. The first fourteen implemented examples are linked below; other entries remain candidates. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
+The following are a backlog of examples. The first fifteen implemented examples are linked below; other entries remain candidates. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
 
 | Candidate | Intended model and behavior |
 | --- | --- |
@@ -187,8 +187,9 @@ The prices, campaigns and workshop rules are fictional. These scripts do not imp
 - [MahjongHand](../../examples/NativeExtension/Composite/MahjongHand.php): represent the 34 basic tile types, validate thirteen- or fourteen-tile inventories with at most four copies of each type, and compose four validated melds and a pair in a separate readonly object. Different decompositions can have equal flattened hands. No search, special-hand validation or scoring is implemented.
 - [IncidentPattern](../../examples/NativeExtension/Composite/IncidentPattern.php): recognize complete selected application and infrastructure traces, distinguish repeated timeouts before a healthy observation from recurrence afterward, and derive explicit unordered frequency and coverage projections. The projections are ordinary composites, not temporal histories.
 - [PaymentRecovery](../../examples/NativeExtension/Composite/PaymentRecovery.php): validate alternating observed authorization results and recovery actions, distinguish the last observed outcome from an action awaiting a result, and preserve repeated results and actions. A later authorization does not resolve an earlier timeout or authorize another attempt.
+- [TravelPackage](../../examples/NativeExtension/Composite/TravelPackage.php): compare unordered transport and accommodation bundles including service quantities, recognize exact named templates, and derive independent illustrative benefits using containment. This is not an itinerary, booking, pricing or fulfillment system.
 
-All eleven models use the existing opt-in factories. Rules, estimates and scores are illustrative, not actual approval, inspection, processing, identity or game-system requirements.
+All twelve models use the existing opt-in factories. Rules, estimates and scores are illustrative, not actual approval, inspection, processing, identity or game-system requirements.
 
 ### Illustrative configurations
 
@@ -205,6 +206,7 @@ All eleven models use the existing opt-in factories. Rules, estimates and scores
 | MahjongHand | $hand (Insensitive + Preserve), $sequence (Insensitive + Preserve), $white (Insensitive + Preserve); explicit grouped decomposition |
 | IncidentPattern | $recoveryTrace (Sensitive + Preserve), $recurrenceProfile (Insensitive + Preserve), $recurrenceCoverage (Insensitive + Remove) |
 | PaymentRecovery | $retryThenSwitch (Sensitive + Preserve), $switchThenRetry (Sensitive + Preserve) |
+| TravelPackage | $railStay (Insensitive + Preserve), $multiServicePackage (Insensitive + Preserve) |
 
 These choices are examples, not requirements to support all six combinations in every subtype. A subclass using InheritedCompositeFactories must resolve omitted policies to domain defaults and honor or reject explicit ones. Do not silently replace a policy. Use typed constructors for fixed roles when appropriate.
 
@@ -214,7 +216,7 @@ These choices are examples, not requirements to support all six combinations in 
 - Inspection and processing plans are not executors. An unordered plan does not prove that arbitrary execution orders are safe.
 - Customer and incident histories classify observed traces, not causal relationships. Counts, event windows, item identity and contextual attributes may require additional data.
 - Payment recovery traces represent observed authorization results and actions. A timeout is not a confirmed decline, and a later authorization does not reconcile earlier attempts. No retry safety, settlement, idempotency or execution contract is inferred.
-- Tour and travel templates are not actual routes, reservations, schedules or prices. Product types are not individual SKU or reservation identifiers.
+- Tour and travel templates are not actual routes, reservations, schedules or prices. Product types are not individual SKU or reservation identifiers. TravelPackage counts service components, not nights, passengers or trips; exact template classification and independent containment benefits are separate rules.
 - MealOrder can use hasAll() to recognize a bundle in a larger order. Applying multiple discounts requires allocating occurrences and resolving overlaps; first-match is only one explicit fictional rule, not an optimal discount algorithm.
 - Reward rules should distinguish recorded occurrences from redemption authorization. Removing duplicates is appropriate only when the campaign is about distinct types.
 - Promotion compatibility does not establish customer eligibility, monetary stacking order, or redemption authorization. A repeated coupon type is not necessarily a duplicate physical coupon.
