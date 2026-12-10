@@ -140,7 +140,7 @@ Distinguish structural input validation (allowed enum types, roles, arity, selec
 
 ## 6. Candidate examples and their domain contracts
 
-The following are a backlog of examples. The first three newly implemented examples are linked below; other entries remain candidates. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
+The following are a backlog of examples. The first eight implemented examples are linked below; other entries remain candidates. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
 
 | Candidate | Intended model and behavior |
 | --- | --- |
@@ -172,6 +172,16 @@ Further ideas worth retaining: SupportJourney, TestExecutionHistory, DocumentRev
 - [ProductConfiguration](../../examples/NativeExtension/Composite/ProductConfiguration.php): an immutable candidate uses Sensitive + Preserve. Its factory rejects malformed roles and incompatible policies, while business validation retains every submitted occurrence, reports multiple violations, and distinguishes exact forbidden recipes from general precedence rules.
 
 The prices, campaigns and workshop rules are fictional. These scripts do not implement multi-bundle discount allocation, reward redemption, or manufacturing execution.
+
+### Additional executable examples
+
+- [ApprovalFlow](../../examples/NativeExtension/Composite/ApprovalFlow.php): compare a submitted approval batch with an ordered or independent requirement definition. Distinguish missing and extra occurrences from a complete batch in the wrong order; this is not a partial-history or authorization validator.
+- [GameCombo](../../examples/NativeExtension/Composite/GameCombo.php): calculate base power, order-specific or unordered bonuses, and activation from a user-defined action structure. Compare exact sequences and multiplicities; actual actions are preserved even when a definition uses Remove.
+- [InspectionPlan](../../examples/NativeExtension/Composite/InspectionPlan.php): merge independent inspection requirements, compare performed check types, count required occurrences and project missing checks. A missing-check projection does not establish validity of the observed checks.
+- [ProcessingPipeline](../../examples/NativeExtension/Composite/ProcessingPipeline.php): classify ordered migration templates or unordered quality-check coverage and estimate additive work units. An unordered plan does not imply that arbitrary execution orders are valid.
+- [VerificationPlan](../../examples/NativeExtension/Composite/VerificationPlan.php): distinguish ordered prefixes from independent progress, calculate remaining occurrences and next check types, and reject progress calculation for invalid history.
+
+All five models use the existing opt-in factories. Rules, estimates and scores are illustrative, not actual approval, inspection, processing, identity or game-system requirements.
 
 ### Illustrative configurations
 
