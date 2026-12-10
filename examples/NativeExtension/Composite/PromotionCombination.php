@@ -87,7 +87,8 @@ final readonly class PromotionCombination extends EnumComposite {
         return $violations;
     }
 
-    public function isEligible(): bool {
+    // Checks promotion-type compatibility, not customer eligibility or redemption.
+    public function isCompatible(): bool {
         return $this->violations() === [];
     }
 }
@@ -100,14 +101,14 @@ $campaign = PromotionCombination::as(
 $memberOffer = PromotionCombination::of(Discount::Member, Discount::Seasonal, Coupon::Birthday);
 $reordered   = $campaign->of(Coupon::Birthday, Discount::Seasonal, Discount::Member);
 
-assert($memberOffer->isEligible());
-assert($reordered->isEligible());
+assert($memberOffer->isCompatible());
+assert($reordered->isCompatible());
 assert($memberOffer->equals($reordered));
 assert(!$memberOffer->equalsExactly($reordered));
 
 $studentOffer = $campaign->of(Discount::Student, Coupon::Welcome);
 
-assert($studentOffer->isEligible());
+assert($studentOffer->isCompatible());
 assert(!$studentOffer->equals($memberOffer));
 assert($memberOffer->hasAll(Discount::Seasonal, Coupon::Birthday));
 
@@ -120,7 +121,7 @@ assert($conflictingDiscounts->violations() === [PromotionViolation::ConflictingD
 assert($conflictingCoupons->violations() === [PromotionViolation::ConflictingCoupons]);
 assert($repeatedDiscount->violations() === [PromotionViolation::RepeatedDiscount]);
 assert($repeatedCoupon->violations() === [PromotionViolation::RepeatedCoupon]);
-assert(!$repeatedCoupon->isEligible());
+assert(!$repeatedCoupon->isCompatible());
 
 $submittedPromotions = [
     Discount::Member, Coupon::Welcome, Discount::Student, Coupon::Referral,
@@ -129,7 +130,7 @@ $submittedPromotions = [
 
 $submitted = $campaign->of(...$submittedPromotions);
 
-assert(!$submitted->isEligible());
+assert(!$submitted->isCompatible());
 assert($submitted->violations() === [
     PromotionViolation::ConflictingDiscounts,
     PromotionViolation::ConflictingCoupons,
@@ -147,9 +148,9 @@ assert($submitted->equals($reorderedSubmission));
 assert($submitted->violations() === $reorderedSubmission->violations());
 
 // No promotion is also a valid candidate under these compatibility rules.
-assert(PromotionCombination::of()->isEligible());
+assert(PromotionCombination::of()->isCompatible());
 assert(PromotionCombination::of()->isEmpty());
-assert(PromotionCombination::of(Coupon::Referral)->isEligible());
+assert(PromotionCombination::of(Coupon::Referral)->isCompatible());
 
 foreach ([CompositeDuplicates::Remove, CompositeDuplicates::Reject] as $duplicates) {
     try {

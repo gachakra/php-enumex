@@ -145,7 +145,7 @@ The following are a backlog of examples. Seventeen executable examples are linke
 | Candidate | Intended model and behavior |
 | --- | --- |
 | OrderState | Fixed payment, stock and shipment roles; label and shipping readiness. Insensitive + Reject with explicit typed roles. Distinct states, not variable policies. |
-| ApprovalFlow | Configurable approval requirements: contract sequence with repeated executive review (Sensitive + Preserve), independent departmental requirements merged from several sources (Insensitive + Remove), or distinct sequential expense approval (Sensitive + Reject). |
+| ApprovalFlow | Configurable approval requirements: contract sequence with Director approval before and after departmental review (Sensitive + Preserve), independent departmental requirements merged from several sources (Insensitive + Remove), or distinct sequential expense approval (Sensitive + Reject). |
 | Combat Game Combo | User-defined actions from Attack and Skill; exact sequence, freestyle multiplicities, distinct-action variety; common power calculation and specific bonuses. |
 | InspectionPlan | Pressure/leak/pressure procedure; independent routine checks merged from requirements; distinct spot checks. Validate observed checks without losing occurrences. |
 | ProcessingPipeline | Ordered migration stages including repeated validation; independent data quality checks. Represent a plan, not a general execution engine. |
