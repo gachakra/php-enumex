@@ -29,7 +29,7 @@ enum IncidentObservation {
     case HealthyAfterRestart;
     case RepeatedTimeoutThenHealthy;
     case TimeoutRecurrence;
-    case ErrorDuringHighLoadThenHealthy;
+    case ErrorAfterHighLoadThenHealthy;
     case Unclassified;
 }
 
@@ -71,7 +71,7 @@ final readonly class IncidentPattern extends EnumComposite {
                 => IncidentObservation::TimeoutRecurrence,
 
             [InfrastructureSignal::HighLoad, ApplicationSignal::Error, ApplicationSignal::Healthy]
-                => IncidentObservation::ErrorDuringHighLoadThenHealthy,
+                => IncidentObservation::ErrorAfterHighLoadThenHealthy,
 
             default => IncidentObservation::Unclassified,
         };
@@ -160,7 +160,7 @@ assert($extendedTrace->observation() === IncidentObservation::Unclassified);
 assert($extendedTrace->hasAll(...$recoveryTrace->unwrap()));
 assert(IncidentPattern::of(
     InfrastructureSignal::HighLoad, ApplicationSignal::Error, ApplicationSignal::Healthy,
-)->observation() === IncidentObservation::ErrorDuringHighLoadThenHealthy);
+)->observation() === IncidentObservation::ErrorAfterHighLoadThenHealthy);
 
 $emptyTrace = IncidentPattern::of();
 
