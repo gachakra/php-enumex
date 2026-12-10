@@ -11,6 +11,7 @@ php -d zend.assertions=1 examples/NativeExtension/Composite/EnumComposite.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/ConstructionPolicies.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/MealOrder.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/RewardCombination.php
+php -d zend.assertions=1 examples/NativeExtension/Composite/ProductConfiguration.php
 php -d zend.assertions=1 examples/NativeExtension/External/PaymentStatus.php
 php -d zend.assertions=1 examples/NativeExtension/Inheritance/Permission.php
 php -d zend.assertions=1 examples/NativeExtension/Strategies/AirmailPostage.php

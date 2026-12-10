@@ -140,7 +140,7 @@ Distinguish structural input validation (allowed enum types, roles, arity, selec
 
 ## 6. Candidate examples and their domain contracts
 
-The following are a backlog of examples, not an assertion that the scripts already exist. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
+The following are a backlog of examples. The first three newly implemented examples are linked below; other entries remain candidates. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
 
 | Candidate | Intended model and behavior |
 | --- | --- |
@@ -164,6 +164,14 @@ The following are a backlog of examples, not an assertion that the scripts alrea
 | MusicArrangement | Ordered song section patterns and repeated sections; structural classification without modeling audio content. |
 
 Further ideas worth retaining: SupportJourney, TestExecutionHistory, DocumentRevisionHistory, DeliveryHistory, LogisticsRoute, RecipeProcess, ManufacturingProcess, ShippingConfiguration, WorkflowDefinition, TournamentEntry and AccessPolicy. These are exploratory only. FulfillmentPlan and NotificationPlan were also considered; do not conflate a comparison policy with execution, fallback, or success criteria. Care-related schedules would need real domain expertise and are not a priority example.
+
+### First executable examples
+
+- [MealOrder](../../examples/NativeExtension/Composite/MealOrder.php): a fictional order uses Insensitive + Preserve; quantities contribute to the subtotal, and the highest qualifying bundle discount is applied once per order.
+- [RewardCombination](../../examples/NativeExtension/Composite/RewardCombination.php): the same collected stamps form sequence, multiplicity and distinct-type campaign values. Static rewards compare the retained structure; runtime reward rules use explicit first-match priority and require the same order policy.
+- [ProductConfiguration](../../examples/NativeExtension/Composite/ProductConfiguration.php): an immutable candidate uses Sensitive + Preserve. Its factory rejects malformed roles and incompatible policies, while business validation retains every submitted occurrence, reports multiple violations, and distinguishes exact forbidden recipes from general precedence rules.
+
+The prices, campaigns and workshop rules are fictional. These scripts do not implement multi-bundle discount allocation, reward redemption, or manufacturing execution.
 
 ### Illustrative configurations
 
