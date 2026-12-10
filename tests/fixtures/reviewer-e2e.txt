@@ -2,8 +2,8 @@ Reviewer publication E2E fixture
 Synthetic text only.
 Alpha
 Beta
-Gamma revised
-Delta revised
+Gamma revised again
+Delta revised again
 Epsilon
 Zeta
 End of fixture.
