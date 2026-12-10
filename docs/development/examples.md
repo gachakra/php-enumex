@@ -9,6 +9,7 @@ php -d zend.assertions=1 examples/NativeExtension/Presentation/OrderStatus.php
 php -d zend.assertions=1 examples/NativeExtension/Composition/OrderStatusBadge.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/EnumComposite.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/ConstructionPolicies.php
+php -d zend.assertions=1 examples/NativeExtension/Composite/MealOrder.php
 php -d zend.assertions=1 examples/NativeExtension/External/PaymentStatus.php
 php -d zend.assertions=1 examples/NativeExtension/Inheritance/Permission.php
 php -d zend.assertions=1 examples/NativeExtension/Strategies/AirmailPostage.php
