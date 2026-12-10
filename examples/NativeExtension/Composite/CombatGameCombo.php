@@ -32,9 +32,9 @@ enum ComboResult {
     case WrongActions;
 }
 
-// Custom combo definitions share one scoring model.
+// Custom combat game combos share one fictional scoring model.
 // Ordered moves earn execution bonuses; unordered moves earn combination bonuses.
-final readonly class GameCombo extends EnumComposite {
+final readonly class CombatCombo extends EnumComposite {
     use InheritedCompositeFactories;
 
     /** @param list<UnitEnum> $cases */
@@ -44,12 +44,12 @@ final readonly class GameCombo extends EnumComposite {
         array                $cases,
     ): static {
         if ($cases === []) {
-            throw new InvalidArgumentException('A GameCombo requires at least one case');
+            throw new InvalidArgumentException('A CombatCombo requires at least one case');
         }
 
         foreach ($cases as $case) {
             if (!$case instanceof Attack && !$case instanceof Skill) {
-                throw new InvalidArgumentException('Unsupported GameCombo case');
+                throw new InvalidArgumentException('Unsupported CombatCombo case');
             }
         }
 
@@ -130,22 +130,22 @@ final readonly class GameCombo extends EnumComposite {
 
 $actions = [Attack::Punch, Skill::Dash, Attack::Kick, Attack::Punch];
 
-$dashFinisher = GameCombo::as(
+$dashFinisher = CombatCombo::as(
     CompositeOrder::Sensitive,
     CompositeDuplicates::Preserve,
 )->of(...$actions);
 
-$freestyleCombo = GameCombo::as(
+$freestyleCombo = CombatCombo::as(
     CompositeOrder::Insensitive,
     CompositeDuplicates::Preserve,
 )->of(...$actions);
 
-$varietyCombo = GameCombo::as(
+$varietyCombo = CombatCombo::as(
     CompositeOrder::Insensitive,
     CompositeDuplicates::Remove,
 )->of(...$actions);
 
-assert(GameCombo::of(...$actions)->equals($dashFinisher));
+assert(CombatCombo::of(...$actions)->equals($dashFinisher));
 assert($dashFinisher->power() === 45);
 assert($freestyleCombo->power() === 45);
 assert($varietyCombo->power() === 35);
@@ -168,34 +168,34 @@ assert($freestyleCombo->damageFor(...$reordered) === 65);
 assert(!$dashFinisher->equals($freestyleCombo));
 assert($dashFinisher->equalsExactly($freestyleCombo));
 assert(!$freestyleCombo->equalsIgnoringOrder($varietyCombo));
-assert(!$freestyleCombo->equalsExactly(GameCombo::as(CompositeOrder::Insensitive)->of(...$reordered)));
+assert(!$freestyleCombo->equalsExactly(CombatCombo::as(CompositeOrder::Insensitive)->of(...$reordered)));
 
-$customCombo = GameCombo::of(Skill::Jump, Attack::Slash, Skill::Guard);
+$customCombo = CombatCombo::of(Skill::Jump, Attack::Slash, Skill::Guard);
 
 assert($customCombo->bonus() === 0);
 assert($customCombo->damageFor(...$customCombo->unwrap()) === 35);
-assert(GameCombo::of(Attack::Punch, Attack::Kick)->bonus() === 10);
-assert(GameCombo::of(Attack::Kick, Attack::Punch)->bonus() === 15);
-assert(GameCombo::of(Skill::Dash, Attack::Punch, Attack::Punch)->bonus() === 30);
-assert(GameCombo::of(Attack::Punch, Attack::Punch, Attack::Kick)->bonus() === 50);
+assert(CombatCombo::of(Attack::Punch, Attack::Kick)->bonus() === 10);
+assert(CombatCombo::of(Attack::Kick, Attack::Punch)->bonus() === 15);
+assert(CombatCombo::of(Skill::Dash, Attack::Punch, Attack::Punch)->bonus() === 30);
+assert(CombatCombo::of(Attack::Punch, Attack::Punch, Attack::Kick)->bonus() === 50);
 assert($customCombo->evaluate(ComboResult::Activated) === ComboResult::WrongActions);
 
 try {
-    GameCombo::of(ComboResult::Activated);
+    CombatCombo::of(ComboResult::Activated);
     throw new LogicException('Expected unsupported case rejection');
 } catch (InvalidArgumentException) {
     // The domain vocabulary is narrower than UnitEnum.
 }
 
 try {
-    GameCombo::of();
+    CombatCombo::of();
     throw new LogicException('Expected empty definition rejection');
 } catch (InvalidArgumentException) {
     // This domain requires a nonempty definition.
 }
 
 try {
-    GameCombo::as(duplicates: CompositeDuplicates::Reject)->of(Attack::Punch, Attack::Punch);
+    CombatCombo::as(duplicates: CompositeDuplicates::Reject)->of(Attack::Punch, Attack::Punch);
     throw new LogicException('Expected duplicate rejection');
 } catch (InvalidArgumentException) {
     // Reject is a construction constraint, not a normalization step.

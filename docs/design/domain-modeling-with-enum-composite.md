@@ -41,7 +41,7 @@ A domain class may expose distinct route and coverage classifications, or explic
 
 A dynamically constructed value can have deterministic behavior. The common rule applies to all valid inputs, while a special rule applies only to a recognized structure. Neither requires a class per combination.
 
-For example, a custom GameCombo can sum an action's power using match on each case, then add a bonus for an exact sequence:
+For example, a custom CombatCombo can sum an action's power using match on each case, then add a bonus for an exact sequence:
 
 ~~~php
 public function bonus(): int {
@@ -146,7 +146,7 @@ The following are a backlog of examples. Seventeen executable examples are linke
 | --- | --- |
 | OrderState | Fixed payment, stock and shipment roles; label and shipping readiness. Insensitive + Reject with explicit typed roles. Distinct states, not variable policies. |
 | ApprovalFlow | Configurable approval requirements: contract sequence with repeated executive review (Sensitive + Preserve), independent departmental requirements merged from several sources (Insensitive + Remove), or distinct sequential expense approval (Sensitive + Reject). |
-| GameCombo | User-defined actions from Attack and Skill; exact sequence, freestyle multiplicities, distinct-action variety; common power calculation and specific bonuses. |
+| Combat Game Combo | User-defined actions from Attack and Skill; exact sequence, freestyle multiplicities, distinct-action variety; common power calculation and specific bonuses. |
 | InspectionPlan | Pressure/leak/pressure procedure; independent routine checks merged from requirements; distinct spot checks. Validate observed checks without losing occurrences. |
 | ProcessingPipeline | Ordered migration stages including repeated validation; independent data quality checks. Represent a plan, not a general execution engine. |
 | VerificationPlan | New customer verification in a required order, existing customer verification in any order, repeated ownership checks for account transfer. Status, progress, remaining and next checks. |
@@ -176,7 +176,7 @@ The prices, campaigns and workshop rules are fictional. These scripts do not imp
 ### Additional executable examples
 
 - [ApprovalFlow](../../examples/NativeExtension/Composite/ApprovalFlow.php): compare a submitted approval batch with an ordered or independent requirement definition. Distinguish missing and extra occurrences from a complete batch in the wrong order; this is not a partial-history or authorization validator.
-- [GameCombo](../../examples/NativeExtension/Composite/GameCombo.php): calculate base power, order-specific or unordered bonuses, and activation from a user-defined action structure. Compare exact sequences and multiplicities; actual actions are preserved even when a definition uses Remove.
+- [Combat Game Combo](../../examples/NativeExtension/Composite/CombatGameCombo.php) (CombatCombo): calculate base power, order-specific or unordered bonuses, and activation from a user-defined action structure. Compare exact sequences and multiplicities; actual actions are preserved even when a definition uses Remove.
 - [InspectionPlan](../../examples/NativeExtension/Composite/InspectionPlan.php): merge independent inspection requirements, compare performed check types, count required occurrences and project missing checks. A missing-check projection does not establish validity of the observed checks.
 - [ProcessingPipeline](../../examples/NativeExtension/Composite/ProcessingPipeline.php): classify ordered migration templates or unordered quality-check coverage and estimate additive work units. An unordered plan does not imply that arbitrary execution orders are valid.
 - [VerificationPlan](../../examples/NativeExtension/Composite/VerificationPlan.php): distinguish ordered prefixes from independent progress, calculate remaining occurrences and next check types, and reject progress calculation for invalid history.
@@ -198,7 +198,7 @@ All fourteen models use the existing opt-in factories. Rules, estimates and scor
 | Domain | Variables and policy choices |
 | --- | --- |
 | ApprovalFlow | $contractApproval (Sensitive + Preserve), $departmentalApproval (Insensitive + Remove), $expenseApproval (Sensitive + Reject) |
-| GameCombo | $dashFinisher (Sensitive + Preserve), $freestyleCombo (Insensitive + Preserve), $varietyCombo (Insensitive + Remove) |
+| Combat Game Combo | $dashFinisher (Sensitive + Preserve), $freestyleCombo (Insensitive + Preserve), $varietyCombo (Insensitive + Remove) |
 | InspectionPlan | $pressureTestProcedure (Sensitive + Preserve), $routineInspection (Insensitive + Remove), $spotInspection (Insensitive + Reject) |
 | ProcessingPipeline | $dataMigrationPipeline (Sensitive + Preserve), $dataQualityChecks (Insensitive + Remove) |
 | VerificationPlan | $newCustomerVerification (Sensitive + Reject), $existingCustomerVerification (Insensitive + Reject), $accountTransferVerification (Sensitive + Preserve) |
