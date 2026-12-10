@@ -13,6 +13,7 @@ php -d zend.assertions=1 examples/NativeExtension/Composite/MealOrder.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/RewardCombination.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/ProductConfiguration.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/ApprovalFlow.php
+php -d zend.assertions=1 examples/NativeExtension/Composite/GameCombo.php
 php -d zend.assertions=1 examples/NativeExtension/External/PaymentStatus.php
 php -d zend.assertions=1 examples/NativeExtension/Inheritance/Permission.php
 php -d zend.assertions=1 examples/NativeExtension/Strategies/AirmailPostage.php
