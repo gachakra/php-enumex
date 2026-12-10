@@ -20,6 +20,7 @@ php -d zend.assertions=1 examples/NativeExtension/Composite/VerificationPlan.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/CustomerBehavior.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/TourPattern.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/PromotionCombination.php
+php -d zend.assertions=1 examples/NativeExtension/Composite/MahjongHand.php
 php -d zend.assertions=1 examples/NativeExtension/External/PaymentStatus.php
 php -d zend.assertions=1 examples/NativeExtension/Inheritance/Permission.php
 php -d zend.assertions=1 examples/NativeExtension/Strategies/AirmailPostage.php

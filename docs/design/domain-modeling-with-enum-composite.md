@@ -140,7 +140,7 @@ Distinguish structural input validation (allowed enum types, roles, arity, selec
 
 ## 6. Candidate examples and their domain contracts
 
-The following are a backlog of examples. The first eleven implemented examples are linked below; other entries remain candidates. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
+The following are a backlog of examples. The first twelve implemented examples are linked below; other entries remain candidates. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
 
 | Candidate | Intended model and behavior |
 | --- | --- |
@@ -184,7 +184,9 @@ The prices, campaigns and workshop rules are fictional. These scripts do not imp
 - [TourPattern](../../examples/NativeExtension/Composite/TourPattern.php): recognize ordered itinerary templates, compare repeated visits and distinct destinations, and preserve return visits. Route classifications are exact template matches, not routing or scheduling algorithms.
 - [PromotionCombination](../../examples/NativeExtension/Composite/PromotionCombination.php): retain every submitted promotion type in an unordered candidate, diagnose conflicts and repeated registrations, and distinguish structural validity from compatibility under fictional rules. No discount calculation, redemption or customer eligibility check is performed.
 
-All eight models use the existing opt-in factories. Rules, estimates and scores are illustrative, not actual approval, inspection, processing, identity or game-system requirements.
+- [MahjongHand](../../examples/NativeExtension/Composite/MahjongHand.php): represent the 34 basic tile types, validate thirteen- or fourteen-tile inventories with at most four copies of each type, and compose four validated melds and a pair in a separate readonly object. Different decompositions can have equal flattened hands. No search, special-hand validation or scoring is implemented.
+
+All nine models use the existing opt-in factories. Rules, estimates and scores are illustrative, not actual approval, inspection, processing, identity or game-system requirements.
 
 ### Illustrative configurations
 
@@ -198,6 +200,7 @@ All eight models use the existing opt-in factories. Rules, estimates and scores 
 | CustomerBehavior | $purchaseJourney (Sensitive + Preserve), $engagementProfile (Insensitive + Preserve), $featureUsageProfile (Insensitive + Remove) |
 | TourPattern | $guidedTour (Sensitive + Preserve), $visitProfile (Insensitive + Preserve), $destinationCoverage (Insensitive + Remove) |
 | PromotionCombination | $memberOffer (Insensitive + Preserve), $submitted (Insensitive + Preserve) |
+| MahjongHand | $hand (Insensitive + Preserve), $sequence (Insensitive + Preserve), $white (Insensitive + Preserve); explicit grouped decomposition |
 
 These choices are examples, not requirements to support all six combinations in every subtype. A subclass using InheritedCompositeFactories must resolve omitted policies to domain defaults and honor or reject explicit ones. Do not silently replace a policy. Use typed constructors for fixed roles when appropriate.
 
@@ -240,7 +243,17 @@ final readonly class WinningHand {
 }
 ~~~
 
-This fragment models a particular decomposition shape, not all winning hands or validity. Seven pairs and thirteen orphans require different structures; tile counts and cross-group invariants remain domain responsibilities. Finding decompositions from a hand is a separate operation.
+This fragment illustrates a particular decomposition shape. The runnable [MahjongHand example](../../examples/NativeExtension/Composite/MahjongHand.php) develops it into StandardHandDecomposition, with validated Meld and Pair composites and a cross-group inventory check.
+
+~~~text
+111 | 222 | 333 | 444 | WW
+123 | 123 | 123 | 444 | WW
+111 | 234 | 234 | 234 | WW
+~~~
+
+All numbered tiles in this illustration are characters; W denotes a white dragon. These three decompositions contain exactly the same tile multiplicities but different groups. Their explicit hand() projections are equal, while decomposition equality compares the pair and the multiset of whole melds. It ignores the order of melds but consumes each matching occurrence once. Grouping is not inferred from input order. The constructor checks the total tile inventory across groups; locally valid melds may collectively require more than four copies of a tile.
+
+This example uses the basic tile and standard hand-shape rules described in the [European Mahjong Association Riichi rules](https://mahjong-europe.org/portal/images/docs/Riichi-rules-2025-EN.pdf), sections 1 and 3. It intentionally models only sequences and triplets, not declared quads, open/closed state, red fives, seven-pairs or thirteen-orphans classification, yaku, scoring, or gameplay. A fourteen-tile inventory is not necessarily a complete or winning hand. The supplied decompositions establish only a standard shape; finding all decompositions from a hand is a separate operation.
 
 Current EnumComposite accepts only UnitEnum cases. A composite is not a native enum case, and a subclass cannot widen the meaning of the inherited structural operations by storing nested objects outside the retained cases. A normal readonly class holding composites, or a typed list of composite values, can preserve group boundaries today. Explicit flattening is possible when it is the desired projection, but loses boundaries. Do not flatten implicitly.
 
