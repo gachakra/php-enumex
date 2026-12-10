@@ -19,7 +19,19 @@ The trusted main workflow independently scans the dispatch payload in a credenti
 
 ## Validation and activation
 
-Routine dedicated App publication is not activated for this repository. Independent review, security acceptance and explicit maintainer approval are required; live validation requires separate authorization. The personal-account route remains available.
+Routine dedicated App publication for COMMENT reviews and authorized conversation comments was explicitly approved by the maintainer on 2026-12-11, following final security acceptance. The personal-account route remains available. Formal verdicts remain disabled. Future changes to publication authority require independent review, security acceptance and explicit maintainer approval; live validation requires separate authorization.
+
+### Activation record
+
+- Independently reviewed infrastructure: [#36](https://github.com/gachakra/php-enumex/pull/36), accepted head `10f1476d47b689a0da0cf4f3613ffa419593e63d`, deployed main `cd91d9c64db21fc8b9a649f6108244f23250fbad`.
+- Develop synchronization: [#37](https://github.com/gachakra/php-enumex/pull/37).
+- [Identity verification](https://github.com/gachakra/php-enumex/actions/runs/48607117466): successful repository-scoped read access and token revocation.
+- Live publication validation: isolated synthetic PRs [#38](https://github.com/gachakra/php-enumex/pull/38) (closed without merge) and [#39](https://github.com/gachakra/php-enumex/pull/39) (merged into an isolated test base). All 17 cases passed (9 successful operations and 8 expected refusals). All 15 issued publication tokens were revoked. Both disabled formal verdict requests were refused before privileged execution.
+- Final security acceptance and explicit maintainer approval: 2026-12-11; routine COMMENT publication only. No additional implementation or live E2E required for this activation. Repository administration settings were accepted on the maintainer's confirmation; execution evidence verifies actual token scope and lifecycle, not the entire administrative configuration.
+
+This record documents a completed maintainer decision. It does not authorize a proposed PR to activate itself, extend credential permissions or enable formal verdicts. Existing limitations remain subject to normal security maintenance.
+
+### Validation procedure
 
 The nonprivileged workflow checks the helper syntax, parsed workflow gates, scoped token configuration, metadata guard, routing and review operations with synthetic fixtures. A separate scanner workflow installs the pinned Linux x64 Gitleaks archive only after verifying its SHA-256, and exercises actual legacy and stateless token detection. No live credentials are needed. Run the local checks using:
 
