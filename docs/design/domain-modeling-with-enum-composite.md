@@ -140,7 +140,7 @@ Distinguish structural input validation (allowed enum types, roles, arity, selec
 
 ## 6. Candidate examples and their domain contracts
 
-The following are a backlog of examples. The first twelve implemented examples are linked below; other entries remain candidates. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
+The following are a backlog of examples. The first thirteen implemented examples are linked below; other entries remain candidates. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
 
 | Candidate | Intended model and behavior |
 | --- | --- |
@@ -185,8 +185,9 @@ The prices, campaigns and workshop rules are fictional. These scripts do not imp
 - [PromotionCombination](../../examples/NativeExtension/Composite/PromotionCombination.php): retain every submitted promotion type in an unordered candidate, diagnose conflicts and repeated registrations, and distinguish structural validity from compatibility under fictional rules. No discount calculation, redemption or customer eligibility check is performed.
 
 - [MahjongHand](../../examples/NativeExtension/Composite/MahjongHand.php): represent the 34 basic tile types, validate thirteen- or fourteen-tile inventories with at most four copies of each type, and compose four validated melds and a pair in a separate readonly object. Different decompositions can have equal flattened hands. No search, special-hand validation or scoring is implemented.
+- [IncidentPattern](../../examples/NativeExtension/Composite/IncidentPattern.php): recognize complete selected application and infrastructure traces, distinguish repeated timeouts before a healthy observation from recurrence afterward, and derive explicit unordered frequency and coverage projections. The projections are ordinary composites, not temporal histories.
 
-All nine models use the existing opt-in factories. Rules, estimates and scores are illustrative, not actual approval, inspection, processing, identity or game-system requirements.
+All ten models use the existing opt-in factories. Rules, estimates and scores are illustrative, not actual approval, inspection, processing, identity or game-system requirements.
 
 ### Illustrative configurations
 
@@ -201,6 +202,7 @@ All nine models use the existing opt-in factories. Rules, estimates and scores a
 | TourPattern | $guidedTour (Sensitive + Preserve), $visitProfile (Insensitive + Preserve), $destinationCoverage (Insensitive + Remove) |
 | PromotionCombination | $memberOffer (Insensitive + Preserve), $submitted (Insensitive + Preserve) |
 | MahjongHand | $hand (Insensitive + Preserve), $sequence (Insensitive + Preserve), $white (Insensitive + Preserve); explicit grouped decomposition |
+| IncidentPattern | $recoveryTrace (Sensitive + Preserve), $recurrenceProfile (Insensitive + Preserve), $recurrenceCoverage (Insensitive + Remove) |
 
 These choices are examples, not requirements to support all six combinations in every subtype. A subclass using InheritedCompositeFactories must resolve omitted policies to domain defaults and honor or reject explicit ones. Do not silently replace a policy. Use typed constructors for fixed roles when appropriate.
 
