@@ -140,7 +140,7 @@ Distinguish structural input validation (allowed enum types, roles, arity, selec
 
 ## 6. Candidate examples and their domain contracts
 
-The following are a backlog of examples. The first fifteen implemented examples are linked below; other entries remain candidates. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
+The following are a backlog of examples. The sixteen implemented examples are linked below; MusicArrangement remains a candidate. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
 
 | Candidate | Intended model and behavior |
 | --- | --- |
@@ -188,8 +188,9 @@ The prices, campaigns and workshop rules are fictional. These scripts do not imp
 - [IncidentPattern](../../examples/NativeExtension/Composite/IncidentPattern.php): recognize complete selected application and infrastructure traces, distinguish repeated timeouts before a healthy observation from recurrence afterward, and derive explicit unordered frequency and coverage projections. The projections are ordinary composites, not temporal histories.
 - [PaymentRecovery](../../examples/NativeExtension/Composite/PaymentRecovery.php): validate alternating observed authorization results and recovery actions, distinguish the last observed outcome from an action awaiting a result, and preserve repeated results and actions. A later authorization does not resolve an earlier timeout or authorize another attempt.
 - [TravelPackage](../../examples/NativeExtension/Composite/TravelPackage.php): compare unordered transport and accommodation bundles including service quantities, recognize exact named templates, and derive independent illustrative benefits using containment. This is not an itinerary, booking, pricing or fulfillment system.
+- [CharacterBuild](../../examples/NativeExtension/Composite/CharacterBuild.php): compose weapons, shields and learned abilities into a valid unordered loadout, calculate additive statistics and combination bonuses, and distinguish permitted repeated gear from forbidden repeated abilities. Hand capacity is checked without modeling individual hand positions.
 
-All twelve models use the existing opt-in factories. Rules, estimates and scores are illustrative, not actual approval, inspection, processing, identity or game-system requirements.
+All thirteen models use the existing opt-in factories. Rules, estimates and scores are illustrative, not actual approval, inspection, processing, identity or game-system requirements.
 
 ### Illustrative configurations
 
@@ -207,6 +208,7 @@ All twelve models use the existing opt-in factories. Rules, estimates and scores
 | IncidentPattern | $recoveryTrace (Sensitive + Preserve), $recurrenceProfile (Insensitive + Preserve), $recurrenceCoverage (Insensitive + Remove) |
 | PaymentRecovery | $retryThenSwitch (Sensitive + Preserve), $switchThenRetry (Sensitive + Preserve) |
 | TravelPackage | $railStay (Insensitive + Preserve), $multiServicePackage (Insensitive + Preserve) |
+| CharacterBuild | $dualDaggers (Insensitive + Preserve), $flameblade (Insensitive + Preserve) |
 
 These choices are examples, not requirements to support all six combinations in every subtype. A subclass using InheritedCompositeFactories must resolve omitted policies to domain defaults and honor or reject explicit ones. Do not silently replace a policy. Use typed constructors for fixed roles when appropriate.
 
@@ -220,6 +222,7 @@ These choices are examples, not requirements to support all six combinations in 
 - MealOrder can use hasAll() to recognize a bundle in a larger order. Applying multiple discounts requires allocating occurrences and resolving overlaps; first-match is only one explicit fictional rule, not an optimal discount algorithm.
 - Reward rules should distinguish recorded occurrences from redemption authorization. Removing duplicates is appropriate only when the campaign is about distinct types.
 - Promotion compatibility does not establish customer eligibility, monetary stacking order, or redemption authorization. A repeated coupon type is not necessarily a duplicate physical coupon.
+- CharacterBuild represents a fictional valid loadout, not inventory item identity, equipment positioning, an optimizer or a combat simulator. Category-specific multiplicity constraints are domain invariants, not a global duplicate policy.
 - Mahjong needs bounded tile counts, decomposition, special hands and contextual scoring rules; the composite is not a complete game engine.
 
 ## 7. Composing composites
