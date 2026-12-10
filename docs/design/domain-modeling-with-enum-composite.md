@@ -140,7 +140,7 @@ Distinguish structural input validation (allowed enum types, roles, arity, selec
 
 ## 6. Candidate examples and their domain contracts
 
-The following are a backlog of examples. The first ten implemented examples are linked below; other entries remain candidates. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
+The following are a backlog of examples. The first eleven implemented examples are linked below; other entries remain candidates. OrderState is being developed in PR #29; reuse it rather than duplicating it. Prefer domain-specific variable names over names describing the policy.
 
 | Candidate | Intended model and behavior |
 | --- | --- |
@@ -182,8 +182,9 @@ The prices, campaigns and workshop rules are fictional. These scripts do not imp
 - [VerificationPlan](../../examples/NativeExtension/Composite/VerificationPlan.php): distinguish ordered prefixes from independent progress, calculate remaining occurrences and next check types, and reject progress calculation for invalid history.
 - [CustomerBehavior](../../examples/NativeExtension/Composite/CustomerBehavior.php): classify short ordered browsing and shopping traces, compare engagement multiplicities and distinct feature usage, and distinguish an empty observation from a recognized journey. Labels describe observed sequences, not causal attribution.
 - [TourPattern](../../examples/NativeExtension/Composite/TourPattern.php): recognize ordered itinerary templates, compare repeated visits and distinct destinations, and preserve return visits. Route classifications are exact template matches, not routing or scheduling algorithms.
+- [PromotionCombination](../../examples/NativeExtension/Composite/PromotionCombination.php): retain every submitted promotion type in an unordered candidate, diagnose conflicts and repeated registrations, and distinguish structural validity from compatibility under fictional rules. No discount calculation, redemption or customer eligibility check is performed.
 
-All seven models use the existing opt-in factories. Rules, estimates and scores are illustrative, not actual approval, inspection, processing, identity or game-system requirements.
+All eight models use the existing opt-in factories. Rules, estimates and scores are illustrative, not actual approval, inspection, processing, identity or game-system requirements.
 
 ### Illustrative configurations
 
@@ -196,6 +197,7 @@ All seven models use the existing opt-in factories. Rules, estimates and scores 
 | VerificationPlan | $newCustomerVerification (Sensitive + Reject), $existingCustomerVerification (Insensitive + Reject), $accountTransferVerification (Sensitive + Preserve) |
 | CustomerBehavior | $purchaseJourney (Sensitive + Preserve), $engagementProfile (Insensitive + Preserve), $featureUsageProfile (Insensitive + Remove) |
 | TourPattern | $guidedTour (Sensitive + Preserve), $visitProfile (Insensitive + Preserve), $destinationCoverage (Insensitive + Remove) |
+| PromotionCombination | $memberOffer (Insensitive + Preserve), $submitted (Insensitive + Preserve) |
 
 These choices are examples, not requirements to support all six combinations in every subtype. A subclass using InheritedCompositeFactories must resolve omitted policies to domain defaults and honor or reject explicit ones. Do not silently replace a policy. Use typed constructors for fixed roles when appropriate.
 
@@ -207,6 +209,7 @@ These choices are examples, not requirements to support all six combinations in 
 - Tour and travel templates are not actual routes, reservations, schedules or prices. Product types are not individual SKU or reservation identifiers.
 - MealOrder can use hasAll() to recognize a bundle in a larger order. Applying multiple discounts requires allocating occurrences and resolving overlaps; first-match is only one explicit fictional rule, not an optimal discount algorithm.
 - Reward rules should distinguish recorded occurrences from redemption authorization. Removing duplicates is appropriate only when the campaign is about distinct types.
+- Promotion compatibility does not establish customer eligibility, monetary stacking order, or redemption authorization. A repeated coupon type is not necessarily a duplicate physical coupon.
 - Mahjong needs bounded tile counts, decomposition, special hands and contextual scoring rules; the composite is not a complete game engine.
 
 ## 7. Composing composites
