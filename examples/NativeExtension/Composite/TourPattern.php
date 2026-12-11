@@ -141,10 +141,10 @@ $stops = [
     Attraction::Beach,
     Attraction::Museum,
     Hub::Hotel,
-    Attraction::Beach,
+    Attraction::Beach, // Sunset chilling
     Dining::Restaurant,
     Dining::Bar,
-    Hub::Hotel,
+    Hub::Hotel,        // Sleep deeply
 ];
 
 $itinerary = TourPattern::as(
@@ -163,7 +163,7 @@ $destinationCoverage = TourPattern::as(
 )->of(...$stops);
 
 
-$itinerary->estimatedCost();           // 10000
+$itinerary->estimatedCost();           // 10000 (JPY)
 $visitProfile->estimatedCost();        // 10500
 $destinationCoverage->estimatedCost(); //  9000
 
