@@ -40,13 +40,10 @@ final readonly class CustomerBehavior extends EnumComposite {
 
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
-        $order      ??= CompositeOrder::Sensitive;
-        $duplicates ??= CompositeDuplicates::Preserve;
-
         if ($order === CompositeOrder::Sensitive && $duplicates === CompositeDuplicates::Remove) {
             throw new InvalidArgumentException('Ordered journey construction does not support duplicate removal');
         }
@@ -62,7 +59,7 @@ final readonly class CustomerBehavior extends EnumComposite {
 
     // Classifies the retained sequence; the labels describe observations, not causes.
     public function journeyType(): JourneyType {
-        if ($this->order() !== CompositeOrder::Sensitive) {
+        if ($this->orderPolicy() !== CompositeOrder::Sensitive) {
             throw new LogicException('Journey classification requires an ordered trace');
         }
 
@@ -176,7 +173,8 @@ foreach (CompositeOrder::cases() as $order) {
         $factory = CustomerBehavior::as($order, $duplicates);
         $value   = $factory->of(...$distinctInput);
 
-        assert($value->order() === $order);
+        assert($value->orderPolicy() === $order);
+        assert($value->duplicatesPolicy() === $duplicates);
         assert($value->unwrap() === $distinctInput);
         assert($value->eventCount(Browsing::Search) === 1);
 
@@ -219,7 +217,6 @@ foreach (CompositeOrder::cases() as $order) {
 foreach ([
     CustomerBehavior::as(CompositeOrder::Sensitive, CompositeDuplicates::Remove),
     CustomerBehavior::as(duplicates: CompositeDuplicates::Remove),
-    CustomerBehavior::as(null, CompositeDuplicates::Remove),
 ] as $factory) {
     foreach ([$repeatedInput, $distinctInput, []] as $input) {
         try {

@@ -40,9 +40,9 @@ final readonly class ApprovalFlow extends EnumComposite {
 
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
         if ($cases === []) {
             throw new InvalidArgumentException('A ApprovalFlow requires at least one case');
@@ -55,15 +55,15 @@ final readonly class ApprovalFlow extends EnumComposite {
         }
 
         return new self(
-            $order      ?? CompositeOrder::Sensitive,
-            $duplicates ?? CompositeDuplicates::Preserve,
+            $order,
+            $duplicates,
             ...$cases,
         );
     }
 
     public function assess(UnitEnum ...$approved): ApprovalResult {
         // Actual events are never deduplicated, even for merged requirements.
-        $actual = EnumComposite::as($this->order())->of(...$approved);
+        $actual = EnumComposite::as($this->orderPolicy())->of(...$approved);
 
         return match (true) {
             !$this->hasAll(...$actual->unwrap()) => ApprovalResult::UnexpectedApproval,

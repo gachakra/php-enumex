@@ -11,6 +11,7 @@ use LogicException;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+use Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder;
 use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
 use UnitEnum;
 
@@ -78,12 +79,11 @@ final class TileRules {
 
     /** @param list<UnitEnum> $tiles */
     public static function validateInput(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $tiles,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $tiles,
     ): void {
-        if (($order !== null && $order !== CompositeOrder::Insensitive)
-            || ($duplicates !== null && $duplicates !== CompositeDuplicates::Preserve)) {
+        if ($order !== CompositeOrder::Insensitive || $duplicates !== CompositeDuplicates::Preserve) {
             throw new InvalidArgumentException('Tile values require Insensitive + Preserve');
         }
 
@@ -110,11 +110,19 @@ final class TileRules {
 final readonly class MahjongHand extends EnumComposite {
     use InheritedCompositeFactories;
 
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Preserve,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
         TileRules::validateInput($order, $duplicates, $cases);
 
@@ -146,11 +154,19 @@ final readonly class MahjongHand extends EnumComposite {
 final readonly class Meld extends EnumComposite {
     use InheritedCompositeFactories;
 
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Preserve,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
         TileRules::validateInput($order, $duplicates, $cases);
 
@@ -200,11 +216,19 @@ final readonly class Meld extends EnumComposite {
 final readonly class Pair extends EnumComposite {
     use InheritedCompositeFactories;
 
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Preserve,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
         TileRules::validateInput($order, $duplicates, $cases);
 

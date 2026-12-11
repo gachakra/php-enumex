@@ -44,12 +44,11 @@ final readonly class MusicArrangement extends EnumComposite {
 
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
-        if (($order !== null && $order !== CompositeOrder::Sensitive)
-            || ($duplicates !== null && $duplicates !== CompositeDuplicates::Preserve)) {
+        if ($order !== CompositeOrder::Sensitive || $duplicates !== CompositeDuplicates::Preserve) {
             throw new InvalidArgumentException('MusicArrangement requires Sensitive + Preserve');
         }
 

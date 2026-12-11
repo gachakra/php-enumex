@@ -40,9 +40,9 @@ final readonly class RewardCombination extends EnumComposite {
 
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
         if ($cases === []) {
             throw new InvalidArgumentException('A combination requires at least one stamp');
@@ -55,14 +55,14 @@ final readonly class RewardCombination extends EnumComposite {
         }
 
         return new self(
-            $order      ?? CompositeOrder::Sensitive,
-            $duplicates ?? CompositeDuplicates::Preserve,
+            $order,
+            $duplicates,
             ...$cases,
         );
     }
 
     public function reward(): Reward {
-        return match ($this->order()) {
+        return match ($this->orderPolicy()) {
             CompositeOrder::Sensitive   => $this->sequenceReward(),
             CompositeOrder::Insensitive => $this->collectionReward(),
         };
@@ -107,7 +107,7 @@ final readonly class RewardCombination extends EnumComposite {
     // Runtime-defined campaign rules. The first equal pattern wins.
     public function rewardFrom(RewardRule ...$rules): Reward {
         foreach ($rules as $rule) {
-            if ($this->order() !== $rule->pattern->order()) {
+            if ($this->orderPolicy() !== $rule->pattern->orderPolicy()) {
                 throw new InvalidArgumentException('A reward rule requires the same order policy');
             }
         }

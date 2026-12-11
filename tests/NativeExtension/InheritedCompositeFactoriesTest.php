@@ -9,9 +9,11 @@ use LogicException;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+use Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder;
 use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use TypeError;
 use UnitEnum;
 
 enum DispatchPayment {
@@ -46,14 +48,21 @@ final readonly class DispatchState extends EnumComposite {
         );
     }
 
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Reject,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
-        if (($order !== null && $order !== CompositeOrder::Insensitive)
-            || ($duplicates !== null && $duplicates !== CompositeDuplicates::Reject)) {
+        if ($order !== CompositeOrder::Insensitive || $duplicates !== CompositeDuplicates::Reject) {
             throw new InvalidArgumentException('DispatchState requires Insensitive + Reject');
         }
 
@@ -83,15 +92,23 @@ final readonly class DispatchState extends EnumComposite {
 readonly class ConfigurableComposite extends EnumComposite {
     use InheritedCompositeFactories;
 
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Remove,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
         return new static(
-            $order ?? CompositeOrder::Insensitive,
-            $duplicates ?? CompositeDuplicates::Remove,
+            $order,
+            $duplicates,
             ...$cases,
         );
     }
@@ -105,14 +122,21 @@ final readonly class PaymentComposite extends ConfigurableComposite {
         parent::__construct(CompositeOrder::Sensitive, CompositeDuplicates::Reject, $payment);
     }
 
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Sensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Reject,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
-        if (($order !== null && $order !== CompositeOrder::Sensitive)
-            || ($duplicates !== null && $duplicates !== CompositeDuplicates::Reject)) {
+        if ($order !== CompositeOrder::Sensitive || $duplicates !== CompositeDuplicates::Reject) {
             throw new InvalidArgumentException('PaymentComposite requires Sensitive + Reject');
         }
 
@@ -131,9 +155,9 @@ final readonly class UninitializedComposite extends EnumComposite {
 
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
         return new self();
     }
@@ -159,7 +183,7 @@ final class InheritedCompositeFactoriesTest extends TestCase {
         $this->assertSame($stock, $direct->stock);
         $this->assertSame($shipment, $direct->shipment);
         $this->assertSame([$payment, $stock, $shipment], $direct->unwrap());
-        $this->assertSame(CompositeOrder::Insensitive, $direct->order());
+        $this->assertSame(CompositeOrder::Insensitive, $direct->orderPolicy());
         $this->assertNotSame($direct, $built);
         $this->assertTrue($direct->equals($built));
         $this->assertTrue($built->equals($direct));
@@ -168,7 +192,8 @@ final class InheritedCompositeFactoriesTest extends TestCase {
         $this->assertTrue($direct->equals(DispatchState::as()->of($payment, $stock, $shipment)));
         $this->assertTrue($direct->equals(DispatchState::as(duplicates: CompositeDuplicates::Reject)->of($payment, $stock, $shipment)));
         $this->assertTrue($direct->equals(DispatchState::as(order: CompositeOrder::Insensitive)->of($payment, $stock, $shipment)));
-        $this->assertTrue($direct->equals(DispatchState::as(null, null)->of($payment, $stock, $shipment)));
+        $this->assertSame(CompositeDuplicates::Reject, $direct->duplicatesPolicy());
+        $this->assertSame(CompositeDuplicates::Reject, $built->duplicatesPolicy());
 
         $standard = EnumComposite::as(CompositeOrder::Insensitive)->of($shipment, $stock, $payment);
         $this->assertSame(EnumComposite::class, $standard::class);
@@ -192,11 +217,14 @@ final class InheritedCompositeFactoriesTest extends TestCase {
         $this->assertSame(ConfigurableComposite::class, $parent::class);
         $this->assertSame(SpecializedComposite::class, $second::class);
         $this->assertTrue($direct->equals($first));
+        $this->assertSame(CompositeDuplicates::Remove, $direct->duplicatesPolicy());
+        $this->assertSame(CompositeDuplicates::Preserve, $parent->duplicatesPolicy());
+        $this->assertSame(CompositeDuplicates::Remove, $second->duplicatesPolicy());
         $this->assertSame([$a, $b], $first->unwrap());
         $this->assertSame([$a, $b, $a], $parent->unwrap());
         $this->assertSame([$b, $a], $second->unwrap());
-        $this->assertSame(CompositeOrder::Sensitive, $parent->order());
-        $this->assertSame(CompositeOrder::Insensitive, $second->order());
+        $this->assertSame(CompositeOrder::Sensitive, $parent->orderPolicy());
+        $this->assertSame(CompositeOrder::Insensitive, $second->orderPolicy());
         $this->assertNotSame($first, $second);
     }
 
@@ -210,7 +238,9 @@ final class InheritedCompositeFactoriesTest extends TestCase {
         $this->assertSame(DispatchPayment::Paid, $direct->payment);
         $this->assertSame(DispatchPayment::Pending, $built->payment);
         $this->assertSame([DispatchPayment::Pending], $built->unwrap());
-        $this->assertSame(CompositeOrder::Sensitive, $built->order());
+        $this->assertSame(CompositeOrder::Sensitive, $built->orderPolicy());
+        $this->assertSame(CompositeDuplicates::Reject, $built->duplicatesPolicy());
+        $this->assertTrue($direct->equals(PaymentComposite::as()->of(DispatchPayment::Paid)));
 
         $this->expectException(InvalidArgumentException::class);
         $builder->of(DispatchStock::Reserved);
@@ -277,7 +307,7 @@ final class InheritedCompositeFactoriesTest extends TestCase {
     }
 
     #[DataProvider('conflictingPolicies')]
-    public function testExplicitPolicyConflict(?CompositeOrder $order, ?CompositeDuplicates $duplicates): void {
+    public function testExplicitPolicyConflict(CompositeOrder $order, CompositeDuplicates $duplicates): void {
         $builder = DispatchState::as($order, $duplicates);
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('DispatchState requires Insensitive + Reject');
@@ -286,9 +316,19 @@ final class InheritedCompositeFactoriesTest extends TestCase {
     }
 
     public static function conflictingPolicies(): iterable {
-        yield 'explicit standard order default' => [CompositeOrder::Sensitive, null];
-        yield 'explicit standard duplicate default' => [null, CompositeDuplicates::Preserve];
+        yield 'explicit standard order default' => [CompositeOrder::Sensitive, CompositeDuplicates::Reject];
+        yield 'explicit standard duplicate default' => [CompositeOrder::Insensitive, CompositeDuplicates::Preserve];
         yield 'remove rather than reject' => [CompositeOrder::Insensitive, CompositeDuplicates::Remove];
+    }
+
+    public function testDefaultPoliciesAreNonNullable(): void {
+        $this->expectException(TypeError::class);
+        ConfigurableComposite::as(null);
+    }
+
+    public function testDuplicatePolicyIsNonNullable(): void {
+        $this->expectException(TypeError::class);
+        ConfigurableComposite::as(duplicates: null);
     }
 
     public function testConfigurablePoliciesAndSubclassDefaults(): void {
@@ -297,7 +337,9 @@ final class InheritedCompositeFactoriesTest extends TestCase {
 
         $default = ConfigurableComposite::of($a, $b, $a);
         $this->assertSame(ConfigurableComposite::class, $default::class);
-        $this->assertSame(CompositeOrder::Insensitive, $default->order());
+        $this->assertSame(CompositeOrder::Insensitive, $default->orderPolicy());
+        $this->assertSame(CompositeDuplicates::Remove, $default->duplicatesPolicy());
+        $this->assertTrue($default->equals(ConfigurableComposite::as()->of($a, $b, $a)));
         $this->assertSame([$a, $b], $default->unwrap());
 
         $preserved = ConfigurableComposite::as(
@@ -305,7 +347,7 @@ final class InheritedCompositeFactoriesTest extends TestCase {
             CompositeDuplicates::Preserve,
         )->of($a, $b, $a);
         $this->assertSame(ConfigurableComposite::class, $preserved::class);
-        $this->assertSame(CompositeOrder::Sensitive, $preserved->order());
+        $this->assertSame(CompositeOrder::Sensitive, $preserved->orderPolicy());
         $this->assertSame([$a, $b, $a], $preserved->unwrap());
 
         $removed = ConfigurableComposite::as(duplicates: CompositeDuplicates::Remove)->of($a, $b, $a);

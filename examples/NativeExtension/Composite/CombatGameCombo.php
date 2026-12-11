@@ -39,9 +39,9 @@ final readonly class CombatCombo extends EnumComposite {
 
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
         if ($cases === []) {
             throw new InvalidArgumentException('A CombatCombo requires at least one case');
@@ -54,8 +54,8 @@ final readonly class CombatCombo extends EnumComposite {
         }
 
         return new self(
-            $order      ?? CompositeOrder::Sensitive,
-            $duplicates ?? CompositeDuplicates::Preserve,
+            $order,
+            $duplicates,
             ...$cases,
         );
     }
@@ -79,7 +79,7 @@ final readonly class CombatCombo extends EnumComposite {
     }
 
     public function bonus(): int {
-        return match ($this->order()) {
+        return match ($this->orderPolicy()) {
             CompositeOrder::Sensitive   => $this->sequenceBonus(),
             CompositeOrder::Insensitive => $this->combinationBonus(),
         };
@@ -111,7 +111,7 @@ final readonly class CombatCombo extends EnumComposite {
     }
 
     public function evaluate(UnitEnum ...$actions): ComboResult {
-        $actual = EnumComposite::as($this->order())->of(...$actions);
+        $actual = EnumComposite::as($this->orderPolicy())->of(...$actions);
 
         return match (true) {
             $this->equals($actual)              => ComboResult::Activated,

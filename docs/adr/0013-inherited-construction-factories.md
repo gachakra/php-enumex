@@ -52,3 +52,7 @@ Explore a construction API that supports natural subclass-specific creation, inc
 ## Status and next steps
 
 No implementation is selected. First establish representative use cases and the public construction contract; compare alternatives against the released v3 behavior and verify native PHP and static-analysis constraints. If a change is approved, update or supersede the relevant accepted ADRs, determine the appropriate release version, and align implementation, tests, PHPDoc and documentation. README changes require owner approval under AGENTS.md.
+
+## Composite-specific follow-up (2026-12-11)
+
+The opt-in EnumComposite implementation in PR #30 is being refined before release. The maintainer selected non-nullable policies, retained applied policies, and defaults declared by as(), as recorded in [ADR 0010](0010-composite-enum-cases.md#follow-up-retained-policies-and-factory-defaults-2026-12-11). The trait's of() delegates to the called subtype's as(), which can be overridden to select domain defaults. A protected builder helper preserves the shared construction path. This is a scoped composite implementation decision under review, not acceptance of inherited factories for the other abstractions. Earlier descriptions of the released v3.0.0 contract remain historical.

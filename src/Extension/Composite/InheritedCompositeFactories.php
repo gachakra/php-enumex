@@ -28,14 +28,14 @@ trait InheritedCompositeFactories {
      * // OrderStatusPolicy wrapping the two supplied cases
      */
     final public static function of(UnitEnum ...$cases): static {
-        return self::createInitializedComposite(null, null, array_values($cases));
+        return static::as()->of(...$cases);
     }
 
     /**
-     * Captures explicitly requested policies in a reusable subtype-aware factory.
-     * Null or omitted policies are resolved by the subclass when of() is called.
-     * The hook must honor or reject explicit policies; the factory does not reapply them.
-     * The same base initialization check as the direct factory runs at of().
+     * Captures selected policies in a reusable subtype-aware factory.
+     * Override as() with different defaults to customize the direct and builder factories.
+     * Delegate to createCompositeBuilder() to retain the standard construction path.
+     * The hook must honor or reject the selected policies; validation runs at of().
      *
      * Example:
      * OrderStatusPolicy::as(CompositeOrder::Insensitive, CompositeDuplicates::Reject)
@@ -43,9 +43,21 @@ trait InheritedCompositeFactories {
      *
      * @return EnumCompositeBuilder<static>
      */
-    final public static function as(
-        ?CompositeOrder      $order = null,
-        ?CompositeDuplicates $duplicates = null,
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Sensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Preserve,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
+    /**
+     * Shared builder construction for subclasses overriding as().
+     *
+     * @return EnumCompositeBuilder<static>
+     */
+    final protected static function createCompositeBuilder(
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
     ): EnumCompositeBuilder {
         $factory = static function (array $cases) use ($order, $duplicates) {
             // EnumCompositeBuilder::of() supplies a normalized list of native cases.
@@ -61,8 +73,7 @@ trait InheritedCompositeFactories {
      * The native static return type guarantees the returned type, not its initialized state.
      * Call the parent constructor and satisfy all domain invariants before returning.
      *
-     * Null denotes an unspecified policy. Resolve it to a domain default.
-     * Honor explicitly requested policies or reject them when incompatible.
+     * Policies are already resolved by as(). Honor them or reject incompatible combinations.
      * Validate the number, types and roles of the supplied native cases.
      * Cases arrive in input order with named variadic keys discarded.
      * Do not silently substitute policies or discard cases except under the selected duplicate policy.
@@ -70,16 +81,16 @@ trait InheritedCompositeFactories {
      * @param list<UnitEnum> $cases
      */
     abstract protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static;
 
     /** @param list<UnitEnum> $cases */
     private static function createInitializedComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
         $composite = static::createComposite($order, $duplicates, $cases);
         $composite->unwrap();

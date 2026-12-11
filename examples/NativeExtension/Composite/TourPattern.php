@@ -38,13 +38,10 @@ final readonly class TourPattern extends EnumComposite {
 
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
-        $order      ??= CompositeOrder::Sensitive;
-        $duplicates ??= CompositeDuplicates::Preserve;
-
         if ($order === CompositeOrder::Sensitive && $duplicates === CompositeDuplicates::Remove) {
             throw new InvalidArgumentException('Ordered itinerary construction does not support duplicate removal');
         }
@@ -60,7 +57,7 @@ final readonly class TourPattern extends EnumComposite {
 
     // Recognizes complete retained stop sequences, not subsequences.
     public function routeType(): TourRoute {
-        if ($this->order() !== CompositeOrder::Sensitive) {
+        if ($this->orderPolicy() !== CompositeOrder::Sensitive) {
             throw new LogicException('Route classification requires an ordered itinerary');
         }
 
@@ -179,7 +176,8 @@ foreach (CompositeOrder::cases() as $order) {
         $factory = TourPattern::as($order, $duplicates);
         $value   = $factory->of(...$distinctInput);
 
-        assert($value->order() === $order);
+        assert($value->orderPolicy() === $order);
+        assert($value->duplicatesPolicy() === $duplicates);
         assert($value->unwrap() === $distinctInput);
         assert($value->visitCount(Hub::Airport) === 1);
 
@@ -222,7 +220,6 @@ foreach (CompositeOrder::cases() as $order) {
 foreach ([
     TourPattern::as(CompositeOrder::Sensitive, CompositeDuplicates::Remove),
     TourPattern::as(duplicates: CompositeDuplicates::Remove),
-    TourPattern::as(null, CompositeDuplicates::Remove),
 ] as $factory) {
     foreach ([$repeatedInput, $distinctInput, []] as $input) {
         try {
