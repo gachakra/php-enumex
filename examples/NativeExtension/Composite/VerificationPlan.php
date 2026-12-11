@@ -12,6 +12,7 @@ use LogicException;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+use Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder;
 use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
 use UnitEnum;
 
@@ -39,11 +40,19 @@ enum VerificationStatus {
 final readonly class VerificationPlan extends EnumComposite {
     use InheritedCompositeFactories;
 
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Sensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Reject,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
         if ($cases === []) {
             throw new InvalidArgumentException('A VerificationPlan requires at least one case');
@@ -56,20 +65,20 @@ final readonly class VerificationPlan extends EnumComposite {
         }
 
         return new self(
-            $order      ?? CompositeOrder::Sensitive,
-            $duplicates ?? CompositeDuplicates::Reject,
+            $order,
+            $duplicates,
             ...$cases,
         );
     }
 
     public function status(UnitEnum ...$verified): VerificationStatus {
-        $actual = EnumComposite::as($this->order())->of(...$verified);
+        $actual = EnumComposite::as($this->orderPolicy())->of(...$verified);
 
         return match (true) {
             !$this->hasAll(...$actual->unwrap())
                 => VerificationStatus::UnexpectedCheck,
 
-            $this->order() === CompositeOrder::Sensitive
+            $this->orderPolicy() === CompositeOrder::Sensitive
                 && array_slice($this->unwrap(), 0, count($actual)) !== $actual->unwrap()
                 => VerificationStatus::InvalidSequence,
 
@@ -106,7 +115,7 @@ final readonly class VerificationPlan extends EnumComposite {
     public function nextChecks(UnitEnum ...$verified): array {
         $remaining = $this->remaining(...$verified);
 
-        return match ($this->order()) {
+        return match ($this->orderPolicy()) {
             CompositeOrder::Sensitive   => array_slice($remaining, 0, 1),
             CompositeOrder::Insensitive => EnumComposite::as(
                 duplicates: CompositeDuplicates::Remove,

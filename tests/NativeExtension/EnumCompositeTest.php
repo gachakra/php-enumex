@@ -56,7 +56,9 @@ final class EnumCompositeTest extends TestCase {
         $this->assertSame($cases, iterator_to_array($composite));
         $this->assertCount(3, $composite);
         $this->assertSame(CompositeCountry::France, $composite->at(1));
-        $this->assertSame(CompositeOrder::Sensitive, $composite->order());
+        $this->assertSame(CompositeOrder::Sensitive, $composite->orderPolicy());
+        $this->assertSame(CompositeDuplicates::Preserve, $composite->duplicatesPolicy());
+        $this->assertSame($composite->orderPolicy(), $composite->order());
         $this->assertTrue($composite->equals(EnumComposite::as()->of(...$cases)));
         $this->assertNotSame($composite, EnumComposite::of(...$cases));
         $copy = $composite->unwrap();
@@ -74,7 +76,11 @@ final class EnumCompositeTest extends TestCase {
         $reverse = $builder->of($b, $a);
         $this->assertSame([$a, $b], $unique->unwrap());
         $this->assertSame([$b, $a], $reverse->unwrap());
-        $this->assertSame($order, $unique->order());
+        $this->assertSame($order, $unique->orderPolicy());
+        $this->assertSame($duplicates, $unique->duplicatesPolicy());
+        $this->assertSame($duplicates, $reverse->duplicatesPolicy());
+        $this->assertSame($order, $builder->of()->orderPolicy());
+        $this->assertSame($duplicates, $builder->of()->duplicatesPolicy());
         $this->assertFalse($unique->equalsExactly($reverse));
         $this->assertTrue($unique->equalsIgnoringOrder($reverse));
         $this->assertSame($order === CompositeOrder::Insensitive, $unique->equals($reverse));
@@ -88,6 +94,7 @@ final class EnumCompositeTest extends TestCase {
         $actual = $builder->of(...[$a, $b], ...[$a]);
         $expected = $duplicates === CompositeDuplicates::Remove ? [$a, $b] : [$a, $b, $a];
         $this->assertSame($expected, $actual->unwrap());
+        $this->assertSame($duplicates, $actual->duplicatesPolicy());
         $this->assertSame([$a, $b], $unique->unwrap());
     }
 
@@ -131,6 +138,10 @@ final class EnumCompositeTest extends TestCase {
         $preserved = EnumComposite::as(CompositeOrder::Insensitive)->of($b, $a);
         $sensitive = EnumComposite::of($a, $b);
 
+        $this->assertSame(CompositeDuplicates::Remove, $removed->duplicatesPolicy());
+        $this->assertSame(CompositeDuplicates::Reject, $rejected->duplicatesPolicy());
+        $this->assertSame(CompositeDuplicates::Preserve, $preserved->duplicatesPolicy());
+        $this->assertNotEquals($removed, $rejected); // PHP object comparison includes stored policy.
         $this->assertTrue($removed->equals($rejected));
         $this->assertTrue($rejected->equals($preserved));
         $this->assertTrue($removed->equals($preserved));
@@ -218,6 +229,7 @@ final class EnumCompositeTest extends TestCase {
         $class = EnumComposite::class;
         $orderKey = "\0" . $class . "\0order";
         $casesKey = "\0" . $class . "\0cases";
+        $duplicatesKey = "\0" . $class . "\0duplicates";
 
         $payload = static fn (string $type, array $properties): string
             => sprintf('O:%d:"%s":%s', strlen($type), $type, substr(serialize($properties), 2));
@@ -226,6 +238,11 @@ final class EnumCompositeTest extends TestCase {
         yield 'valid legacy state' => [$payload($class, [
             $orderKey => CompositeOrder::Sensitive,
             $casesKey => [CompositeCountry::Japan],
+        ])];
+        yield 'current state' => [$payload($class, [
+            $orderKey      => CompositeOrder::Sensitive,
+            $duplicatesKey => CompositeDuplicates::Remove,
+            $casesKey      => [CompositeCountry::Japan],
         ])];
         yield 'sparse list' => [$payload($class, [
             $orderKey => CompositeOrder::Sensitive,
@@ -271,6 +288,8 @@ final class EnumCompositeTest extends TestCase {
         $valid = EnumComposite::of();
         yield ['unwrap', []];
         yield ['order', []];
+        yield ['orderPolicy', []];
+        yield ['duplicatesPolicy', []];
         yield ['count', []];
         yield ['isEmpty', []];
         yield ['isNotEmpty', []];

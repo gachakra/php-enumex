@@ -40,9 +40,9 @@ final readonly class ProcessingPipeline extends EnumComposite {
 
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
         if ($cases === []) {
             throw new InvalidArgumentException('A ProcessingPipeline requires at least one case');
@@ -55,8 +55,8 @@ final readonly class ProcessingPipeline extends EnumComposite {
         }
 
         return new self(
-            $order      ?? CompositeOrder::Sensitive,
-            $duplicates ?? CompositeDuplicates::Preserve,
+            $order,
+            $duplicates,
             ...$cases,
         );
     }
@@ -80,7 +80,7 @@ final readonly class ProcessingPipeline extends EnumComposite {
     }
 
     public function purpose(): PipelinePurpose {
-        return match ($this->order()) {
+        return match ($this->orderPolicy()) {
             CompositeOrder::Sensitive   => $this->sequencePurpose(),
             CompositeOrder::Insensitive => $this->coveragePurpose(),
         };

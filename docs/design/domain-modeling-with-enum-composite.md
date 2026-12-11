@@ -31,7 +31,7 @@ A useful example combines independent case identities, meaningful order or multi
 | equals() | Require the same order policy and compare accordingly |
 | hasAll() | Multiset containment, independent of order; repeated targets require repeated occurrences |
 
-Duplicate handling is a construction decision, not retained policy state. Remove is not a general instruction to disregard extra occurrences during a later comparison. Reject does not enforce one case per enum type. Structural comparisons ignore subtype identity and additional state; they are not automatically complete domain equality. Native cases are compared by identity, not names or backing values.
+Duplicate handling is a construction decision; the applied policy is retained and accessible via duplicatesPolicy(), independently of structural equality. Remove is not a general instruction to disregard extra occurrences during a later comparison. Reject does not enforce one case per enum type. Structural comparisons ignore subtype identity and additional state; they are not automatically complete domain equality. Native cases are compared by identity, not names or backing values.
 
 A PHP match on unwrap() compares the complete retained array strictly, even for Insensitive. An order-insensitive classification must use an appropriate structural comparison or an explicitly defined projection. Distinct sequences with identical multiplicities cannot map to different results under the same unordered equivalence relation without additional context. Order-sensitive matching accepts a subset of the permutations accepted by an order-insensitive match of the same multiplicities; do not claim that switching policy alone creates unrelated capabilities.
 
@@ -212,7 +212,7 @@ All fourteen models use the existing opt-in factories. Rules, estimates and scor
 | CharacterBuild | $dualDaggers (Insensitive + Preserve), $flameblade (Insensitive + Preserve) |
 | MusicArrangement | $aaba (Sensitive + Preserve), $bridgeSong (Sensitive + Preserve) |
 
-These choices are examples, not requirements to support all six combinations in every subtype. A subclass using InheritedCompositeFactories must resolve omitted policies to domain defaults and honor or reject explicit ones. Do not silently replace a policy. Use typed constructors for fixed roles when appropriate.
+These choices are examples, not requirements to support all six combinations in every subtype. A subclass using InheritedCompositeFactories declares different domain defaults by overriding as() when necessary. Its construction hook receives concrete policies and must honor or reject them. Do not silently replace a policy. Use typed constructors for fixed roles when appropriate.
 
 ### Domain-specific policy combinations
 
@@ -223,9 +223,9 @@ CustomerBehavior and TourPattern illustrate a constraint across the two independ
 | Sensitive | Allowed | Rejected | Allowed |
 | Insensitive | Allowed | Allowed | Allowed |
 
-Both resolve omitted or null policies to Sensitive + Preserve and reject Sensitive + Remove at of(), even when the supplied input is empty or contains no duplicates. A successful Sensitive construction retains every supplied occurrence in order; Reject additionally requires distinct input. Preserve is the natural policy for repeated events and return visits: all three named tour routes and two of the four named customer journeys contain repetitions and cannot be constructed with Reject. Insensitive instances represent profiles rather than exact traces or itineraries, and their classifiers reject them. eventCount() and visitCount() count retained occurrences; distinct profiles indicate presence, not original frequency.
+Both use the inherited Sensitive + Preserve defaults and reject Sensitive + Remove at of(), even when the supplied input is empty or contains no duplicates. A successful Sensitive construction retains every supplied occurrence in order; Reject additionally requires distinct input. Preserve is the natural policy for repeated events and return visits: all three named tour routes and two of the four named customer journeys contain repetitions and cannot be constructed with Reject. Insensitive instances represent profiles rather than exact traces or itineraries, and their classifiers reject them. eventCount() and visitCount() count retained occurrences; distinct profiles indicate presence, not original frequency.
 
-This domain-specific guarantee begins at the factory boundary. It cannot establish completeness or authenticity of observations or recover occurrences removed before construction. Sensitive + Remove remains a valid general EnumComposite policy. No construction provenance is stored, and structural equality is unchanged. IncidentPattern illustrates a different approach by separating its fixed-policy trace from its projections.
+This domain-specific guarantee begins at the factory boundary. It cannot establish completeness or authenticity of observations or recover occurrences removed before construction. Sensitive + Remove remains a valid general EnumComposite policy. The selected duplicate policy is retained, but no original input or actual-removal history is stored. Structural equality is unchanged. IncidentPattern illustrates a different approach by separating its fixed-policy trace from its projections.
 
 ### Domain boundaries
 

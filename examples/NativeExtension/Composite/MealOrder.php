@@ -11,6 +11,7 @@ use LogicException;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+use Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder;
 use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
 use UnitEnum;
 
@@ -35,14 +36,21 @@ enum Drink {
 final readonly class MealOrder extends EnumComposite {
     use InheritedCompositeFactories;
 
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Preserve,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
-        if (($order !== null && $order !== CompositeOrder::Insensitive)
-            || ($duplicates !== null && $duplicates !== CompositeDuplicates::Preserve)) {
+        if ($order !== CompositeOrder::Insensitive || $duplicates !== CompositeDuplicates::Preserve) {
             throw new InvalidArgumentException('MealOrder requires Insensitive + Preserve');
         }
 

@@ -37,9 +37,9 @@ final readonly class InspectionPlan extends EnumComposite {
 
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
         if ($cases === []) {
             throw new InvalidArgumentException('A InspectionPlan requires at least one case');
@@ -52,8 +52,8 @@ final readonly class InspectionPlan extends EnumComposite {
         }
 
         return new self(
-            $order      ?? CompositeOrder::Sensitive,
-            $duplicates ?? CompositeDuplicates::Preserve,
+            $order,
+            $duplicates,
             ...$cases,
         );
     }
@@ -86,7 +86,7 @@ final readonly class InspectionPlan extends EnumComposite {
     }
 
     public function assess(UnitEnum ...$performed): InspectionResult {
-        $actual = EnumComposite::as($this->order())->of(...$performed);
+        $actual = EnumComposite::as($this->orderPolicy())->of(...$performed);
 
         return match (true) {
             !$this->hasAll(...$actual->unwrap()) => InspectionResult::UnexpectedChecks,

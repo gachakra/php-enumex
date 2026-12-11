@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+use Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder;
 use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
 use UnitEnum;
 
@@ -49,14 +50,21 @@ final readonly class OrderStatusPolicy extends EnumComposite {
         );
     }
 
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Reject,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
-        if (($order !== null && $order !== CompositeOrder::Insensitive)
-            || ($duplicates !== null && $duplicates !== CompositeDuplicates::Reject)) {
+        if ($order !== CompositeOrder::Insensitive || $duplicates !== CompositeDuplicates::Reject) {
             throw new InvalidArgumentException('OrderStatusPolicy requires Insensitive + Reject');
         }
 
@@ -119,6 +127,8 @@ $requirements = EnumComposite::as(
 );
 
 assert(count($requirements) === 3);
+assert($requirements->orderPolicy() === CompositeOrder::Insensitive);
+assert($requirements->duplicatesPolicy() === CompositeDuplicates::Remove);
 assert($requirements->hasAll(Requirement::IdentityVerification, Requirement::AddressVerification));
 
 $policy = OrderStatusPolicy::of(OrderStatus::Paid, UserRole::Admin);
