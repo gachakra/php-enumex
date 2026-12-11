@@ -180,8 +180,8 @@ The prices, campaigns and workshop rules are fictional. These scripts do not imp
 - [InspectionPlan](../../examples/NativeExtension/Composite/InspectionPlan.php): merge independent inspection requirements, compare performed check types, count required occurrences and project missing checks. A missing-check projection does not establish validity of the observed checks.
 - [ProcessingPipeline](../../examples/NativeExtension/Composite/ProcessingPipeline.php): classify ordered migration templates or unordered quality-check coverage and estimate additive work units. An unordered plan does not imply that arbitrary execution orders are valid.
 - [VerificationPlan](../../examples/NativeExtension/Composite/VerificationPlan.php): distinguish ordered prefixes from independent progress, calculate remaining occurrences and next check types, and reject progress calculation for invalid history.
-- [CustomerBehavior](../../examples/NativeExtension/Composite/CustomerBehavior.php): classify short ordered browsing and shopping traces, compare engagement multiplicities and distinct feature usage, and distinguish an empty observation from a recognized journey. Labels describe observed sequences, not causal attribution.
-- [TourPattern](../../examples/NativeExtension/Composite/TourPattern.php): recognize ordered itinerary templates, compare repeated visits and distinct destinations, and preserve return visits. Route classifications are exact template matches, not routing or scheduling algorithms.
+- [CustomerBehavior](../../examples/NativeExtension/Composite/CustomerBehavior.php): classify short ordered browsing and shopping traces, compare engagement multiplicities and distinct feature usage, and distinguish an empty observation from a recognized journey. Labels describe supplied observed sequences, not causal attribution. The factory rejects ordered duplicate removal.
+- [TourPattern](../../examples/NativeExtension/Composite/TourPattern.php): recognize ordered itinerary templates, compare repeated visits and distinct destinations, and preserve return visits. Route classifications are exact template matches, not routing or scheduling algorithms. The factory rejects ordered duplicate removal.
 - [PromotionCombination](../../examples/NativeExtension/Composite/PromotionCombination.php): retain every submitted promotion type in an unordered candidate, diagnose conflicts and repeated registrations, and distinguish structural validity from compatibility under fictional rules. No discount calculation, redemption or customer eligibility check is performed.
 
 - [MahjongHand](../../examples/NativeExtension/Composite/MahjongHand.php): represent the 34 basic tile types, validate thirteen- or fourteen-tile inventories with at most four copies of each type, and compose four validated melds and a pair in a separate readonly object. Different decompositions can have equal flattened hands. No search, special-hand validation or scoring is implemented.
@@ -213,6 +213,19 @@ All fourteen models use the existing opt-in factories. Rules, estimates and scor
 | MusicArrangement | $aaba (Sensitive + Preserve), $bridgeSong (Sensitive + Preserve) |
 
 These choices are examples, not requirements to support all six combinations in every subtype. A subclass using InheritedCompositeFactories must resolve omitted policies to domain defaults and honor or reject explicit ones. Do not silently replace a policy. Use typed constructors for fixed roles when appropriate.
+
+### Domain-specific policy combinations
+
+CustomerBehavior and TourPattern illustrate a constraint across the two independent construction policy dimensions, rather than a single fixed pair:
+
+| Order | Preserve | Remove | Reject |
+| --- | --- | --- | --- |
+| Sensitive | Allowed | Rejected | Allowed |
+| Insensitive | Allowed | Allowed | Allowed |
+
+Both resolve omitted or null policies to Sensitive + Preserve and reject Sensitive + Remove at of(), even when the supplied input is empty or contains no duplicates. A successful Sensitive construction retains every supplied occurrence in order; Reject additionally requires distinct input. Preserve is the natural policy for repeated events and return visits: all three named tour routes and two of the four named customer journeys contain repetitions and cannot be constructed with Reject. Insensitive instances represent profiles rather than exact traces or itineraries, and their classifiers reject them. eventCount() and visitCount() count retained occurrences; distinct profiles indicate presence, not original frequency.
+
+This domain-specific guarantee begins at the factory boundary. It cannot establish completeness or authenticity of observations or recover occurrences removed before construction. Sensitive + Remove remains a valid general EnumComposite policy. No construction provenance is stored, and structural equality is unchanged. IncidentPattern illustrates a different approach by separating its fixed-policy trace from its projections.
 
 ### Domain boundaries
 

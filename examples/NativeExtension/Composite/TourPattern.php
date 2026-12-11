@@ -42,17 +42,20 @@ final readonly class TourPattern extends EnumComposite {
         ?CompositeDuplicates $duplicates,
         array                $cases,
     ): static {
+        $order      ??= CompositeOrder::Sensitive;
+        $duplicates ??= CompositeDuplicates::Preserve;
+
+        if ($order === CompositeOrder::Sensitive && $duplicates === CompositeDuplicates::Remove) {
+            throw new InvalidArgumentException('Ordered itinerary construction does not support duplicate removal');
+        }
+
         foreach ($cases as $case) {
             if (!$case instanceof Hub && !$case instanceof Attraction) {
                 throw new InvalidArgumentException('Unsupported case for TourPattern');
             }
         }
 
-        return new self(
-            $order      ?? CompositeOrder::Sensitive,
-            $duplicates ?? CompositeDuplicates::Preserve,
-            ...$cases,
-        );
+        return new self($order, $duplicates, ...$cases);
     }
 
     // Recognizes complete retained stop sequences, not subsequences.
@@ -75,6 +78,7 @@ final readonly class TourPattern extends EnumComposite {
         };
     }
 
+    // Counts retained occurrences; a distinct-type profile reports presence, not source frequency.
     public function visitCount(Hub|Attraction $destination): int {
         $count = 0;
 
@@ -156,6 +160,77 @@ foreach ([$visitProfile, $destinationCoverage] as $profile) {
         throw new InvalidArgumentException('Expected ordered itinerary requirement');
     } catch (LogicException $exception) {
         assert($exception->getMessage() === 'Route classification requires an ordered itinerary');
+    }
+}
+
+// Ordered classifications preserve all supplied occurrences, including repeated stops.
+$repeatedInput = [Hub::Airport, Attraction::Mountain, Hub::Airport];
+$distinctInput = [Hub::Airport, Attraction::Mountain];
+
+assert(TourPattern::of(...$repeatedInput)->routeType() === TourRoute::MountainCircuit);
+
+// All five supported policy pairs, including the no-repetition constraint.
+foreach (CompositeOrder::cases() as $order) {
+    foreach (CompositeDuplicates::cases() as $duplicates) {
+        if ($order === CompositeOrder::Sensitive && $duplicates === CompositeDuplicates::Remove) {
+            continue;
+        }
+
+        $factory = TourPattern::as($order, $duplicates);
+        $value   = $factory->of(...$distinctInput);
+
+        assert($value->order() === $order);
+        assert($value->unwrap() === $distinctInput);
+        assert($value->visitCount(Hub::Airport) === 1);
+
+        if ($duplicates === CompositeDuplicates::Reject) {
+            try {
+                $factory->of(...$repeatedInput);
+                throw new LogicException('Expected repeated case rejection');
+            } catch (InvalidArgumentException $exception) {
+                assert(str_starts_with($exception->getMessage(), 'Duplicate native enum case: '));
+            }
+        } else {
+            $repeatedValue = $factory->of(...$repeatedInput);
+
+            assert($repeatedValue->unwrap() === (
+                $duplicates === CompositeDuplicates::Remove ? $distinctInput : $repeatedInput
+            ));
+            assert($repeatedValue->visitCount(Hub::Airport) === (
+                $duplicates === CompositeDuplicates::Remove ? 1 : 2
+            ));
+
+            if ($order === CompositeOrder::Sensitive) {
+                assert($repeatedValue->routeType() === TourRoute::MountainCircuit);
+            }
+        }
+
+        if ($order === CompositeOrder::Sensitive) {
+            assert($value->routeType() === TourRoute::Custom);
+        } else {
+            try {
+                $value->routeType();
+                throw new InvalidArgumentException('Expected ordered route requirement');
+            } catch (LogicException $exception) {
+                assert($exception->getMessage() === 'Route classification requires an ordered itinerary');
+            }
+        }
+    }
+}
+
+// The policy pair is invalid even for empty or distinct input. A builder validates at of().
+foreach ([
+    TourPattern::as(CompositeOrder::Sensitive, CompositeDuplicates::Remove),
+    TourPattern::as(duplicates: CompositeDuplicates::Remove),
+    TourPattern::as(null, CompositeDuplicates::Remove),
+] as $factory) {
+    foreach ([$repeatedInput, $distinctInput, []] as $input) {
+        try {
+            $factory->of(...$input);
+            throw new LogicException('Expected incompatible policy rejection');
+        } catch (InvalidArgumentException $exception) {
+            assert($exception->getMessage() === 'Ordered itinerary construction does not support duplicate removal');
+        }
     }
 }
 

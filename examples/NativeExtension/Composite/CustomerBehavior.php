@@ -44,17 +44,20 @@ final readonly class CustomerBehavior extends EnumComposite {
         ?CompositeDuplicates $duplicates,
         array                $cases,
     ): static {
+        $order      ??= CompositeOrder::Sensitive;
+        $duplicates ??= CompositeDuplicates::Preserve;
+
+        if ($order === CompositeOrder::Sensitive && $duplicates === CompositeDuplicates::Remove) {
+            throw new InvalidArgumentException('Ordered journey construction does not support duplicate removal');
+        }
+
         foreach ($cases as $case) {
             if (!$case instanceof Browsing && !$case instanceof Shopping) {
                 throw new InvalidArgumentException('Unsupported case for CustomerBehavior');
             }
         }
 
-        return new self(
-            $order      ?? CompositeOrder::Sensitive,
-            $duplicates ?? CompositeDuplicates::Preserve,
-            ...$cases,
-        );
+        return new self($order, $duplicates, ...$cases);
     }
 
     // Classifies the retained sequence; the labels describe observations, not causes.
@@ -72,6 +75,7 @@ final readonly class CustomerBehavior extends EnumComposite {
         };
     }
 
+    // Counts retained occurrences; a distinct-type profile reports presence, not source frequency.
     public function eventCount(Browsing|Shopping $event): int {
         $count = 0;
 
@@ -153,6 +157,77 @@ foreach ([$engagementProfile, $featureUsageProfile] as $profile) {
         throw new InvalidArgumentException('Expected ordered trace requirement');
     } catch (LogicException $exception) {
         assert($exception->getMessage() === 'Journey classification requires an ordered trace');
+    }
+}
+
+// Ordered classifications preserve all supplied occurrences, including repeated events.
+$repeatedInput = [Browsing::Search, Browsing::Product, Browsing::Search, Shopping::Purchase];
+$distinctInput = [Browsing::Search, Browsing::Product, Shopping::Purchase];
+
+assert(CustomerBehavior::of(...$repeatedInput)->journeyType() === JourneyType::Unclassified);
+
+// All five supported policy pairs, including the no-repetition constraint.
+foreach (CompositeOrder::cases() as $order) {
+    foreach (CompositeDuplicates::cases() as $duplicates) {
+        if ($order === CompositeOrder::Sensitive && $duplicates === CompositeDuplicates::Remove) {
+            continue;
+        }
+
+        $factory = CustomerBehavior::as($order, $duplicates);
+        $value   = $factory->of(...$distinctInput);
+
+        assert($value->order() === $order);
+        assert($value->unwrap() === $distinctInput);
+        assert($value->eventCount(Browsing::Search) === 1);
+
+        if ($duplicates === CompositeDuplicates::Reject) {
+            try {
+                $factory->of(...$repeatedInput);
+                throw new LogicException('Expected repeated case rejection');
+            } catch (InvalidArgumentException $exception) {
+                assert(str_starts_with($exception->getMessage(), 'Duplicate native enum case: '));
+            }
+        } else {
+            $repeatedValue = $factory->of(...$repeatedInput);
+
+            assert($repeatedValue->unwrap() === (
+                $duplicates === CompositeDuplicates::Remove ? $distinctInput : $repeatedInput
+            ));
+            assert($repeatedValue->eventCount(Browsing::Search) === (
+                $duplicates === CompositeDuplicates::Remove ? 1 : 2
+            ));
+
+            if ($order === CompositeOrder::Sensitive) {
+                assert($repeatedValue->journeyType() === JourneyType::Unclassified);
+            }
+        }
+
+        if ($order === CompositeOrder::Sensitive) {
+            assert($value->journeyType() === JourneyType::DirectPurchase);
+        } else {
+            try {
+                $value->journeyType();
+                throw new InvalidArgumentException('Expected ordered journey requirement');
+            } catch (LogicException $exception) {
+                assert($exception->getMessage() === 'Journey classification requires an ordered trace');
+            }
+        }
+    }
+}
+
+// The policy pair is invalid even for empty or distinct input. A builder validates at of().
+foreach ([
+    CustomerBehavior::as(CompositeOrder::Sensitive, CompositeDuplicates::Remove),
+    CustomerBehavior::as(duplicates: CompositeDuplicates::Remove),
+    CustomerBehavior::as(null, CompositeDuplicates::Remove),
+] as $factory) {
+    foreach ([$repeatedInput, $distinctInput, []] as $input) {
+        try {
+            $factory->of(...$input);
+            throw new LogicException('Expected incompatible policy rejection');
+        } catch (InvalidArgumentException $exception) {
+            assert($exception->getMessage() === 'Ordered journey construction does not support duplicate removal');
+        }
     }
 }
 
