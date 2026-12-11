@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+use Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder;
 use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
 use UnitEnum;
 use function PHPStan\Testing\assertType;
@@ -50,14 +51,21 @@ final readonly class InheritedPolicy extends EnumComposite {
         );
     }
 
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Reject,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
-        if (($order !== null && $order !== CompositeOrder::Insensitive)
-            || ($duplicates !== null && $duplicates !== CompositeDuplicates::Reject)) {
+        if ($order !== CompositeOrder::Insensitive || $duplicates !== CompositeDuplicates::Reject) {
             throw new InvalidArgumentException('Incompatible policies');
         }
 
@@ -87,15 +95,23 @@ readonly class CompositeFamily extends EnumComposite {
         parent::__construct($order, $duplicates, ...$cases);
     }
 
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Remove,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
         return new static(
-            $order ?? CompositeOrder::Insensitive,
-            $duplicates ?? CompositeDuplicates::Remove,
+            $order,
+            $duplicates,
             ...$cases,
         );
     }
@@ -116,7 +132,8 @@ assertType('Notonza\PhpEnumEx\Extension\Composite\EnumComposite', Policy::as()->
 assertType('list<UnitEnum>', $standard->unwrap());
 assertType('UnitEnum', $standard->at(0));
 assertType('ArrayIterator<int, UnitEnum>', $standard->getIterator());
-assertType('Notonza\PhpEnumEx\Extension\Composite\CompositeOrder', $standard->order());
+assertType('Notonza\PhpEnumEx\Extension\Composite\CompositeOrder', $standard->orderPolicy());
+assertType('Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates', $standard->duplicatesPolicy());
 
 foreach ($standard as $index => $case) {
     assertType('int', $index);

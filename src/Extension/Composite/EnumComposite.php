@@ -15,6 +15,7 @@ use UnitEnum;
 /**
  * Readonly composite of native enum cases, possibly from different enum types.
  * Input order is retained regardless of the comparison policy.
+ * Both applied policies are retained; only order policy participates in structural equality.
  *
  * Examples below assume App\Country is a pure enum with Japan and France,
  * App\OrderStatus has Paid, and App\UserRole has Admin.
@@ -45,9 +46,9 @@ readonly class EnumComposite implements Countable, IteratorAggregate {
      * @throws InvalidArgumentException If Reject is selected and a case is repeated.
      */
     protected function __construct(
-        private CompositeOrder $order,
-        CompositeDuplicates    $duplicates,
-        UnitEnum            ...$cases,
+        private CompositeOrder      $order,
+        private CompositeDuplicates $duplicates,
+        UnitEnum                 ...$cases,
     ) {
         $retained = [];
 
@@ -80,11 +81,7 @@ readonly class EnumComposite implements Countable, IteratorAggregate {
      * // Composite retaining [OrderStatus::Paid, UserRole::Admin]
      */
     public static function of(UnitEnum ...$cases): self {
-        return new self(
-            CompositeOrder::Sensitive,
-            CompositeDuplicates::Preserve,
-            ...array_values($cases),
-        );
+        return self::as()->of(...$cases);
     }
 
     /**
@@ -147,17 +144,41 @@ readonly class EnumComposite implements Countable, IteratorAggregate {
     }
 
     /**
-     * Returns the comparison policy; it does not change the iteration order.
+     * Returns the applied order policy; it does not change the iteration order.
      *
      * Example:
-     * $route->order(); // CompositeOrder::Sensitive
+     * $route->orderPolicy(); // CompositeOrder::Sensitive
      * EnumComposite::as(CompositeOrder::Insensitive)
-     *     ->of(Country::Japan, Country::France)->order(); // CompositeOrder::Insensitive
+     *     ->of(Country::Japan, Country::France)->orderPolicy(); // CompositeOrder::Insensitive
      */
-    final public function order(): CompositeOrder {
+    final public function orderPolicy(): CompositeOrder {
         $this->unwrap();
 
         return $this->order;
+    }
+
+    /**
+     * Alias for orderPolicy(), retained for compatibility.
+     *
+     * @see self::orderPolicy()
+     */
+    final public function order(): CompositeOrder {
+        return $this->orderPolicy();
+    }
+
+    /**
+     * Returns the duplicate policy applied during construction.
+     * This is not evidence that any occurrence was actually removed.
+     *
+     * Example:
+     * $route->duplicatesPolicy(); // CompositeDuplicates::Preserve
+     * EnumComposite::as(duplicates: CompositeDuplicates::Remove)
+     *     ->of(Country::Japan)->duplicatesPolicy(); // CompositeDuplicates::Remove
+     */
+    final public function duplicatesPolicy(): CompositeDuplicates {
+        $this->unwrap();
+
+        return $this->duplicates;
     }
 
     /**
@@ -294,7 +315,7 @@ readonly class EnumComposite implements Countable, IteratorAggregate {
 
     /**
      * Compares composites with the same order policy according to that policy.
-     * Different order policies are unequal; construction history, subclass and extra state are ignored.
+     * Different order policies are unequal; duplicate policy, construction history, subclass and extra state are ignored.
      *
      * Example:
      * $pair->equals($reverse); // false
@@ -306,9 +327,9 @@ readonly class EnumComposite implements Countable, IteratorAggregate {
      * $a->equalsExactly($pair); // true (same retained sequence)
      */
     final public function equals(self $other): bool {
-        $order = $this->order();
+        $order = $this->orderPolicy();
 
-        if ($order !== $other->order()) {
+        if ($order !== $other->orderPolicy()) {
             return false;
         }
 

@@ -13,6 +13,10 @@
 - [Migration from v2 to v3](api/migration-v3.md)
 - [Class-based Enum](../README-ClassBased.md)
 
+## Design notes
+
+- [Domain modeling with EnumComposite](design/domain-modeling-with-enum-composite.md)
+
 ## Development
 
 - [Running native enum examples](development/examples.md)

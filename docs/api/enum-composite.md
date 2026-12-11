@@ -62,7 +62,9 @@ count($requirements); // 3
 $requirements->has(Requirement::AddressVerification); // true
 ```
 
-When merging requirements, a repeated verification is needed only once, and the order does not affect comparison. Both order policies preserve input order in storage and iteration. Duplicate handling is a construction policy: Preserve retains occurrences, Remove retains the first occurrence of each case, and Reject throws InvalidArgumentException if a case is repeated. Duplicate detection uses native case identity, not names or backing values.
+When merging requirements, a repeated verification is needed only once, and the order does not affect comparison. Both order policies preserve input order in storage and iteration. Duplicate handling is a construction policy: Preserve retains occurrences, Remove retains the first occurrence of each case, and Reject throws InvalidArgumentException if a case is repeated. Duplicate detection uses native case identity, not names or backing values. Both applied policies remain accessible through `orderPolicy()` and `duplicatesPolicy()`. The former `order()` accessor remains an alias for compatibility. The duplicate policy identifies the selected handling rule, not whether any occurrence was actually removed.
+
+When upgrading from a version without the new final accessors, rename any subclass methods named `orderPolicy()` or `duplicatesPolicy()` before loading the subclass. The existing `order()` accessor remains supported.
 
 | Order | Preserve | Remove | Reject |
 | --- | --- | --- | --- |
@@ -73,7 +75,7 @@ For more policy examples, see [Composite / ConstructionPolicies](https://github.
 
 ## Structural equality
 
-`equalsExactly()` compares the retained sequence; `equalsIgnoringOrder()` compares multiplicities without order. Both ignore the construction and comparison policies. `equals()` requires the same order policy on both operands and uses the corresponding comparison. Subclass and additional state do not affect these comparisons.
+`equalsExactly()` compares the retained sequence; `equalsIgnoringOrder()` compares multiplicities without order. Both ignore the construction and comparison policies. `equals()` requires the same order policy on both operands and uses the corresponding comparison. Duplicate policy, subclass and additional state do not affect these comparisons. PHP's native object comparison (`==`) includes stored properties and can distinguish values with different duplicate policies; use the explicit structural comparison methods instead.
 
 For example, the same countries in a different order have the same multiplicities but are not the same sequence:
 
@@ -112,6 +114,7 @@ use InvalidArgumentException;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+use Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder;
 use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
 use UnitEnum;
 
@@ -140,14 +143,21 @@ final readonly class OrderStatusPolicy extends EnumComposite {
         );
     }
 
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Reject,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
-        ?CompositeOrder      $order,
-        ?CompositeDuplicates $duplicates,
-        array                $cases,
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
     ): static {
-        if (($order !== null && $order !== CompositeOrder::Insensitive)
-            || ($duplicates !== null && $duplicates !== CompositeDuplicates::Reject)) {
+        if ($order !== CompositeOrder::Insensitive || $duplicates !== CompositeDuplicates::Reject) {
             throw new InvalidArgumentException('OrderStatusPolicy requires Insensitive + Reject');
         }
 
@@ -196,13 +206,13 @@ $policy->equals($another); // true
 
 ### Inherited factory contract
 
-- Subclasses that do not opt in retain the v3 standard factory behavior. The base methods are no longer final so a subclass can opt in; the trait's implementations are final.
+- Subclasses that do not opt in retain the v3 standard factory behavior. The base methods are no longer final so a subclass can opt in; the trait's of() is final while as() is overridable to define subtype-specific defaults.
 - The public factory input remains a variadic list of native UnitEnum cases. Named variadic keys are discarded and input order is retained. The protected hook validates arity, case types and positional domain roles; the public variadic signature cannot express a heterogeneous fixed-arity tuple to a static analyzer. The typed constructor remains available for callers who need that signature.
-- The hook receives null for each omitted policy (including explicit null on the opted-in factory) and must resolve it to the subclass's default. Explicit policies must be honored or rejected, not silently replaced. A fixed-policy subclass can reject even a conflicting policy that would happen to produce the same retained cases. A configurable subclass can pass the selected policies to its constructor. Policy validation and domain input validation happen during of(), not when the reusable builder is captured.
+- The trait's of() delegates to static::as()->of(), so as() declares the defaults for both entry points. Override as() only when different defaults are needed, retaining its non-nullable parameters, named arguments and subtype-aware return contract. Delegate to the protected final createCompositeBuilder() to reuse the construction and initialization checks. The hook receives concrete policies; explicit null is not accepted. Selected policies must be honored or rejected, not silently replaced. A fixed-policy subclass can reject even a conflicting policy that would happen to produce the same retained cases. Policy and domain input validation happen during of(), not when the reusable builder is captured.
 - The hook returns the called subtype using normal construction; it must ensure that the parent constructor is called and that the retained cases correspond to the supplied input under the selected duplicate policy. Both trait factories check base initialization through the final unwrap() method before returning, throwing LogicException if the parent constructor was omitted. The native static return type is a type guarantee, not proof of valid domain state or policy application. The hook remains responsible for domain validation and policy compatibility; the factory does not recompute duplicate handling or verify arbitrary subclass state. No reflection, constructor bypass or automatic constructor-argument guessing is used.
 - InheritedCompositeFactories is intended only for EnumComposite subclasses. Its @phpstan-require-extends annotation is enforced by static analysis, not by PHP itself. Generic code accepting `class-string<EnumComposite>` must not assume that every opt-in factory accepts every native case tuple or uses the standard defaults.
 - The builder's PHPDoc result template preserves the concrete subtype. It does not infer domain-specific argument tuples; the native builder return type remains EnumComposite. Structural equality continues to compare retained cases and order policy rather than subclass identity or additional state.
-- Further-derived classes must supply a hook that returns the called subtype, or inherit a hook whose construction contract supports them. In a final subclass, returning new self is sufficient. Do not assume that an arbitrary constructor is compatible with new static.
+- Further-derived classes inherit the parent's as() defaults or override as() with their own. They must supply a hook that returns the called subtype, or inherit a hook whose construction contract supports them. In a final subclass, returning new self is sufficient. Do not assume that an arbitrary constructor is compatible with new static.
 
 A caller requesting a policy that conflicts with the example's fixed contract gets an exception when supplying cases:
 
