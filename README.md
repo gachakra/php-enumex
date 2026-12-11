@@ -76,10 +76,10 @@ $stops = [
     Attraction::Beach,
     Attraction::Museum,
     Hub::Hotel,
-    Attraction::Beach,
+    Attraction::Beach, // Sunset chilling
     Dining::Restaurant,
     Dining::Bar,
-    Hub::Hotel,
+    Hub::Hotel,        // Sleep deeply
 ];
 
 $itinerary = TourPattern::as(
@@ -98,7 +98,7 @@ $destinationCoverage = TourPattern::as(
 )->of(...$stops);
 
 
-$itinerary->estimatedCost();           // 10000
+$itinerary->estimatedCost();           // 10000 (JPY)
 $visitProfile->estimatedCost();        // 10500
 $destinationCoverage->estimatedCost(); //  9000
 ```
@@ -172,7 +172,7 @@ final readonly class TourPattern extends EnumComposite {
 
 The fictional prices and discounts cover activities and dining only. The largest eligible discount applies once; the distinct-destination composition estimates a plan with one visit per destination, not the cost of the original itinerary. Lodging and transport are excluded.
 
-See [TourPattern](https://github.com/gachakra/php-enumex/blob/275e7f009abb2cd9322c3f0fe649b7411a1c666b/examples/NativeExtension/Composite/TourPattern.php) for the complete runnable example, including enum definitions, construction, validation and structural comparison.
+See [TourPattern](https://github.com/gachakra/php-enumex/blob/cc5706d5322d5b5889db5618db5ade45bb9d2b28/examples/NativeExtension/Composite/TourPattern.php) for the complete runnable example, including enum definitions, construction, validation and structural comparison.
 
 ## Core native enum abstractions
 
