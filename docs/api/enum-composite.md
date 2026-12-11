@@ -12,7 +12,6 @@ A travel route needs both the order and the repeated occurrence of a country:
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
-use Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder;
 
 enum Country {
     case Japan;
@@ -65,6 +64,8 @@ $requirements->has(Requirement::AddressVerification); // true
 
 When merging requirements, a repeated verification is needed only once, and the order does not affect comparison. Both order policies preserve input order in storage and iteration. Duplicate handling is a construction policy: Preserve retains occurrences, Remove retains the first occurrence of each case, and Reject throws InvalidArgumentException if a case is repeated. Duplicate detection uses native case identity, not names or backing values. Both applied policies remain accessible through `orderPolicy()` and `duplicatesPolicy()`. The former `order()` accessor remains an alias for compatibility. The duplicate policy identifies the selected handling rule, not whether any occurrence was actually removed.
 
+When upgrading from a version without the new final accessors, rename any subclass methods named `orderPolicy()` or `duplicatesPolicy()` before loading the subclass. The existing `order()` accessor remains supported.
+
 | Order | Preserve | Remove | Reject |
 | --- | --- | --- | --- |
 | Sensitive | Sequence | Ordered unique sequence | Ordered unique sequence (validated) |
@@ -113,6 +114,7 @@ use InvalidArgumentException;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+use Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder;
 use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
 use UnitEnum;
 
