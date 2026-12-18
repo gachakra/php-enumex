@@ -169,7 +169,7 @@ Further ideas worth retaining: SupportJourney, TestExecutionHistory, DocumentRev
 ### First executable examples
 
 - [MealOrder](../../examples/NativeExtension/Composite/MealOrder.php): a fictional order uses Insensitive + Preserve; quantities contribute to the subtotal, and the highest qualifying bundle discount is applied once per order.
-- [RewardCombination](../../examples/NativeExtension/Composite/RewardCombination.php): the same collected stamps form sequence, multiplicity and distinct-type campaign values. Static rewards compare the retained structure; runtime reward rules use explicit first-match priority and require the same order policy.
+- [RewardCombination](../../examples/NativeExtension/Composite/RewardCombination.php): the same collected stamps form `SequenceRewardCombination` and `CollectionRewardCombination` values sharing a base type. Each subtype defines its own reward matching; multiplicity and distinct-type campaigns use the same collection reward rules with different duplicate policies. Runtime reward rules use explicit first-match priority and require the same order policy.
 - [ProductConfiguration](../../examples/NativeExtension/Composite/ProductConfiguration.php): an immutable candidate uses Sensitive + Preserve. Its factory rejects malformed roles and incompatible policies, while business validation retains every submitted occurrence, reports multiple violations, and distinguishes exact forbidden recipes from general precedence rules.
 
 The prices, campaigns and workshop rules are fictional. These scripts do not implement multi-bundle discount allocation, reward redemption, or manufacturing execution.
@@ -179,9 +179,9 @@ The prices, campaigns and workshop rules are fictional. These scripts do not imp
 - [ApprovalFlow](../../examples/NativeExtension/Composite/ApprovalFlow.php): compare a submitted approval batch with an ordered or independent requirement definition. Distinguish missing and extra occurrences from a complete batch in the wrong order; this is not a partial-history or authorization validator.
 - [Combat Game Combo](../../examples/NativeExtension/Composite/CombatGameCombo.php) (CombatCombo): calculate base power, order-specific or unordered bonuses, and activation from a user-defined action structure. Compare exact sequences and multiplicities; actual actions are preserved even when a definition uses Remove.
 - [InspectionPlan](../../examples/NativeExtension/Composite/InspectionPlan.php): merge independent inspection requirements, compare performed check types, count required occurrences and project missing checks. A missing-check projection does not establish validity of the observed checks.
-- [ProcessingPipeline](../../examples/NativeExtension/Composite/ProcessingPipeline.php): classify ordered migration templates or unordered quality-check coverage and estimate additive work units. An unordered plan does not imply that arbitrary execution orders are valid.
+- [ProcessingPipeline](../../examples/NativeExtension/Composite/ProcessingPipeline.php): `MigrationPipeline` classifies ordered migration templates; `DataQualityPlan` classifies unordered quality-check coverage. Both inherit shared work estimates and requirements from `ProcessingPlan`. An unordered plan does not imply that arbitrary execution orders are valid.
 - [VerificationPlan](../../examples/NativeExtension/Composite/VerificationPlan.php): distinguish ordered prefixes from independent progress, calculate remaining occurrences and next check types, and reject progress calculation for invalid history.
-- [CustomerBehavior](../../examples/NativeExtension/Composite/CustomerBehavior.php): classify short ordered browsing and shopping traces, compare engagement multiplicities and distinct feature usage, and distinguish an empty observation from a recognized journey. Labels describe supplied observed sequences, not causal attribution. The factory rejects ordered duplicate removal.
+- [CustomerBehavior](../../examples/NativeExtension/Composite/CustomerBehavior.php): `PurchaseJourney` classifies short ordered browsing and shopping traces, while `EngagementProfile` compares event multiplicities and `FeatureUsageProfile` compares distinct event types. All share `CustomerBehavior`; only the journey exposes temporal classification. Labels describe supplied observed sequences, not causal attribution.
 - [TourPattern](../../examples/NativeExtension/Composite/TourPattern.php): estimate activity and dining costs for an ordered itinerary, a multiplicity profile or distinct destinations. Fictional discounts depend on adjacency or occurrence counts; apply only the largest eligible discount. The distinct profile estimates a plan with one visit per destination, not the cost of the original itinerary. Lodging, transport and actual booking are outside the model. The factory rejects ordered duplicate removal.
 - [PromotionCombination](../../examples/NativeExtension/Composite/PromotionCombination.php): retain every submitted promotion type in an unordered candidate, diagnose conflicts and repeated registrations, and distinguish structural validity from compatibility under fictional rules. No discount calculation, redemption or customer eligibility check is performed.
 
@@ -215,16 +215,40 @@ All fourteen models use the existing opt-in factories. Rules, estimates and scor
 
 These choices are examples, not requirements to support all six combinations in every subtype. A subclass using InheritedCompositeFactories declares different domain defaults by overriding as() when necessary. Its construction hook receives concrete policies and must honor or reject them. Do not silently replace a policy. Use typed constructors for fixed roles when appropriate.
 
-### Domain-specific policy combinations
+### Domain subtypes and policy combinations
 
-CustomerBehavior and TourPattern illustrate a constraint across the two independent construction policy dimensions, rather than a single fixed pair:
+Prefer distinct domain subtypes when the same native cases represent different roles or support different operations or classification rules. Use a single policy-configurable class when the domain operation stays the same and only the comparison or construction policy changes.
+
+The reward, processing and customer behavior examples opt in to inherited factories in an abstract domain base. A shared final constructor establishes the case vocabulary and a shared construction hook uses `new static` to retain the concrete subtype. Each concrete subtype declares its defaults through `as()` when they differ from the inherited defaults and rejects incompatible policies in its construction hook. For example:
+
+```php
+$journey    = PurchaseJourney::of(...$observedEvents);
+$engagement = EngagementProfile::of(...$observedEvents);
+$coverage   = FeatureUsageProfile::of(...$observedEvents);
+
+$journey->journeyType(); // Temporal classification only on PurchaseJourney.
+```
+
+The supported policies reflect each observation contract:
+
+| Subtype | Default | Other supported duplicate policy |
+| --- | --- | --- |
+| PurchaseJourney | Sensitive + Preserve | Reject |
+| EngagementProfile | Insensitive + Preserve | Reject |
+| FeatureUsageProfile | Insensitive + Remove | Reject |
+
+All reject incompatible policies at `of()`, even for empty or distinct input. `MigrationPipeline` similarly preserves ordered stages (or rejects repetitions), while `DataQualityPlan` supports all three duplicate policies with insensitive comparison. Reward combinations accept the duplicate policies independently of their fixed order policy; a collection campaign with Remove needs no further subclass because it uses the same reward table as a collection campaign with Preserve.
+
+The inherited `equals()` contract concerns retained cases and order policy, not subtype identity or business behavior. Two distinct domain subtypes can therefore be structurally equal when their retained cases and comparison policy agree. The subtype contract is not a new equality dimension.
+
+By contrast, TourPattern illustrates a constraint across the two independent construction policy dimensions within a single policy-configurable class:
 
 | Order | Preserve | Remove | Reject |
 | --- | --- | --- | --- |
 | Sensitive | Allowed | Rejected | Allowed |
 | Insensitive | Allowed | Allowed | Allowed |
 
-Both use the inherited Sensitive + Preserve defaults and reject Sensitive + Remove at of(), even when the supplied input is empty or contains no duplicates. A successful Sensitive construction retains every supplied occurrence in order; Reject additionally requires distinct input. Preserve is the natural policy for repeated events and return visits: the illustrated one-day tour and two of the four named customer journeys contain repetitions and cannot be constructed with Reject. Insensitive instances represent profiles rather than exact traces or itineraries. CustomerBehavior rejects exact classification for those profiles, and TourPattern does not apply its sequence-dependent discount to them. eventCount() and visitCount() count retained occurrences; distinct profiles indicate presence, not original frequency.
+TourPattern uses the inherited Sensitive + Preserve defaults and rejects Sensitive + Remove at of(), even when the supplied input is empty or contains no duplicates. A successful Sensitive construction retains every supplied occurrence in order; Reject additionally requires distinct input. Preserve is the natural policy for repeated events and return visits: the illustrated one-day tour and two of the four named customer journeys contain repetitions and cannot be constructed with Reject. Insensitive tour instances represent profiles rather than exact itineraries; TourPattern does not apply its sequence-dependent discount to them. eventCount() and visitCount() count retained occurrences; distinct profiles indicate presence, not original frequency.
 
 This domain-specific guarantee begins at the factory boundary. It cannot establish completeness or authenticity of observations or recover occurrences removed before construction. Sensitive + Remove remains a valid general EnumComposite policy. The selected duplicate policy is retained, but no original input or actual-removal history is stored. Structural equality is unchanged. IncidentPattern illustrates a different approach by separating its fixed-policy trace from its projections.
 

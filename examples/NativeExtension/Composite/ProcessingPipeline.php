@@ -11,6 +11,7 @@ use LogicException;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+use Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder;
 use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
 use UnitEnum;
 
@@ -33,10 +34,29 @@ enum PipelinePurpose {
     case Custom;
 }
 
-// Describe a plan, not an executor. Work units are fictional,
-// additive estimates; an unordered plan does not establish execution safety.
-final readonly class ProcessingPipeline extends EnumComposite {
+// Describe a plan, not an executor. Work units are fictional, additive
+// estimates; an unordered plan does not establish execution safety.
+abstract readonly class ProcessingPlan extends EnumComposite {
     use InheritedCompositeFactories;
+
+    // All subclasses share this input vocabulary and constructor contract.
+    final protected function __construct(
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        UnitEnum         ...$cases,
+    ) {
+        if ($cases === []) {
+            throw new InvalidArgumentException('A ProcessingPlan requires at least one case');
+        }
+
+        foreach ($cases as $case) {
+            if (!$case instanceof DataOperation && !$case instanceof QualityCheck) {
+                throw new InvalidArgumentException('Unsupported ProcessingPlan case');
+            }
+        }
+
+        parent::__construct($order, $duplicates, ...$cases);
+    }
 
     /** @param list<UnitEnum> $cases */
     protected static function createComposite(
@@ -44,21 +64,7 @@ final readonly class ProcessingPipeline extends EnumComposite {
         CompositeDuplicates $duplicates,
         array               $cases,
     ): static {
-        if ($cases === []) {
-            throw new InvalidArgumentException('A ProcessingPipeline requires at least one case');
-        }
-
-        foreach ($cases as $case) {
-            if (!$case instanceof DataOperation && !$case instanceof QualityCheck) {
-                throw new InvalidArgumentException('Unsupported ProcessingPipeline case');
-            }
-        }
-
-        return new self(
-            $order,
-            $duplicates,
-            ...$cases,
-        );
+        return new static($order, $duplicates, ...$cases);
     }
 
     public function estimatedWork(): int {
@@ -79,14 +85,29 @@ final readonly class ProcessingPipeline extends EnumComposite {
         return $units;
     }
 
-    public function purpose(): PipelinePurpose {
-        return match ($this->orderPolicy()) {
-            CompositeOrder::Sensitive   => $this->sequencePurpose(),
-            CompositeOrder::Insensitive => $this->coveragePurpose(),
-        };
+    abstract public function purpose(): PipelinePurpose;
+
+    public function requires(QualityCheck|DataOperation ...$stages): bool {
+        return $this->hasAll(...$stages);
+    }
+}
+
+final readonly class MigrationPipeline extends ProcessingPlan {
+
+    /** @param list<UnitEnum> $cases */
+    protected static function createComposite(
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
+    ): static {
+        if ($order !== CompositeOrder::Sensitive || $duplicates === CompositeDuplicates::Remove) {
+            throw new InvalidArgumentException('A migration pipeline requires order and must retain every supplied stage');
+        }
+
+        return parent::createComposite($order, $duplicates, $cases);
     }
 
-    private function sequencePurpose(): PipelinePurpose {
+    public function purpose(): PipelinePurpose {
         return match ($this->unwrap()) {
             [QualityCheck::Validate, DataOperation::Transform, QualityCheck::Validate]
                 => PipelinePurpose::ValidatedMigration,
@@ -97,36 +118,62 @@ final readonly class ProcessingPipeline extends EnumComposite {
             default => PipelinePurpose::Custom,
         };
     }
+}
 
-    private function coveragePurpose(): PipelinePurpose {
+// Coverage is independent of execution order; data operations may be included
+// as preparation for the quality checks.
+final readonly class DataQualityPlan extends ProcessingPlan {
+
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Remove,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
+    /** @param list<UnitEnum> $cases */
+    protected static function createComposite(
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
+    ): static {
+        if ($order !== CompositeOrder::Insensitive) {
+            throw new InvalidArgumentException('A data quality plan requires order insensitivity');
+        }
+
+        return parent::createComposite($order, $duplicates, $cases);
+    }
+
+    public function purpose(): PipelinePurpose {
         return match (true) {
-            $this->equalsIgnoringOrder(EnumComposite::of(QualityCheck::Schema, QualityCheck::Uniqueness))
+            $this->equals(self::of(QualityCheck::Schema, QualityCheck::Uniqueness))
                 => PipelinePurpose::DataQuality,
 
             default => PipelinePurpose::Custom,
         };
     }
-
-    public function requires(QualityCheck|DataOperation ...$stages): bool {
-        return $this->hasAll(...$stages);
-    }
 }
 
-$dataMigrationPipeline = ProcessingPipeline::of(
+$dataMigrationPipeline = MigrationPipeline::of(
     QualityCheck::Validate, DataOperation::Transform, QualityCheck::Validate,
 );
 
-$enrichedMigration = ProcessingPipeline::of(
+$enrichedMigration = MigrationPipeline::of(
     QualityCheck::Validate, DataOperation::Transform, DataOperation::Enrich, QualityCheck::Validate,
 );
 
 $schemaRequirements = [QualityCheck::Schema, QualityCheck::Uniqueness];
 $qualityRequirements = [QualityCheck::Uniqueness];
 
-$dataQualityChecks = ProcessingPipeline::as(
-    CompositeOrder::Insensitive,
-    CompositeDuplicates::Remove,
-)->of(...$schemaRequirements, ...$qualityRequirements);
+$dataQualityChecks = DataQualityPlan::of(...$schemaRequirements, ...$qualityRequirements);
+
+assert($dataMigrationPipeline instanceof MigrationPipeline);
+assert($dataQualityChecks instanceof DataQualityPlan);
+assert($dataMigrationPipeline->orderPolicy() === CompositeOrder::Sensitive);
+assert($dataMigrationPipeline->duplicatesPolicy() === CompositeDuplicates::Preserve);
+assert($dataQualityChecks->orderPolicy() === CompositeOrder::Insensitive);
+assert($dataQualityChecks->duplicatesPolicy() === CompositeDuplicates::Remove);
 
 assert($dataMigrationPipeline->purpose() === PipelinePurpose::ValidatedMigration);
 assert($enrichedMigration->purpose() === PipelinePurpose::EnrichedMigration);
@@ -135,7 +182,7 @@ assert($enrichedMigration->estimatedWork() === 12);
 assert($dataMigrationPipeline->requires(QualityCheck::Validate, QualityCheck::Validate));
 assert(!$dataMigrationPipeline->requires(QualityCheck::Validate, QualityCheck::Validate, QualityCheck::Validate));
 
-$reorderedMigration = ProcessingPipeline::of(
+$reorderedMigration = MigrationPipeline::of(
     QualityCheck::Validate, QualityCheck::Validate, DataOperation::Transform,
 );
 
@@ -149,15 +196,14 @@ assert($dataQualityChecks->estimatedWork() === 3);
 assert(count($dataQualityChecks) === 2);
 assert(!$dataQualityChecks->requires(QualityCheck::Uniqueness, QualityCheck::Uniqueness));
 
-$reorderedQualityChecks = ProcessingPipeline::as(
-    CompositeOrder::Insensitive,
-    CompositeDuplicates::Reject,
-)->of(QualityCheck::Uniqueness, QualityCheck::Schema);
+$reorderedQualityChecks = DataQualityPlan::as(duplicates: CompositeDuplicates::Reject)->of(
+    QualityCheck::Uniqueness, QualityCheck::Schema,
+);
 
 assert($dataQualityChecks->equals($reorderedQualityChecks));
 assert(!$dataQualityChecks->equalsExactly($reorderedQualityChecks));
 
-$repeatedQualityChecks = ProcessingPipeline::as(CompositeOrder::Insensitive)->of(
+$repeatedQualityChecks = DataQualityPlan::as(duplicates: CompositeDuplicates::Preserve)->of(
     ...$schemaRequirements, ...$qualityRequirements,
 );
 
@@ -165,30 +211,46 @@ assert($repeatedQualityChecks->estimatedWork() === 5);
 assert($repeatedQualityChecks->purpose() === PipelinePurpose::Custom);
 assert(!$dataQualityChecks->equalsIgnoringOrder($repeatedQualityChecks));
 
-$unorderedMigration = ProcessingPipeline::as(CompositeOrder::Insensitive)->of(...$dataMigrationPipeline->unwrap());
+$unorderedMigration = DataQualityPlan::as(duplicates: CompositeDuplicates::Preserve)->of(
+    ...$dataMigrationPipeline->unwrap(),
+);
 
 assert($unorderedMigration->purpose() === PipelinePurpose::Custom);
 assert($unorderedMigration->equalsExactly($dataMigrationPipeline));
 assert(!$unorderedMigration->equals($dataMigrationPipeline));
-assert(ProcessingPipeline::of(DataOperation::Normalize)->estimatedWork() === 2);
+assert(MigrationPipeline::of(DataOperation::Normalize)->estimatedWork() === 2);
 
 try {
-    ProcessingPipeline::of(PipelinePurpose::Custom);
+    MigrationPipeline::of(PipelinePurpose::Custom);
     throw new LogicException('Expected unsupported case rejection');
 } catch (InvalidArgumentException) {
     // The domain vocabulary is narrower than UnitEnum.
 }
 
 try {
-    ProcessingPipeline::of();
+    MigrationPipeline::of();
     throw new LogicException('Expected empty definition rejection');
 } catch (InvalidArgumentException) {
     // This domain requires a nonempty definition.
 }
 
 try {
-    ProcessingPipeline::as(duplicates: CompositeDuplicates::Reject)->of(QualityCheck::Validate, QualityCheck::Validate);
+    MigrationPipeline::as(duplicates: CompositeDuplicates::Reject)->of(QualityCheck::Validate, QualityCheck::Validate);
     throw new LogicException('Expected duplicate rejection');
 } catch (InvalidArgumentException) {
     // Reject is a construction constraint, not a normalization step.
+}
+
+// A plan's subtype fixes the meaning of its purpose classification.
+foreach ([
+    MigrationPipeline::as(CompositeOrder::Insensitive),
+    MigrationPipeline::as(duplicates: CompositeDuplicates::Remove),
+    DataQualityPlan::as(CompositeOrder::Sensitive),
+] as $factory) {
+    try {
+        $factory->of(QualityCheck::Schema);
+        throw new LogicException('Expected incompatible policy rejection');
+    } catch (InvalidArgumentException) {
+        // Even distinct input cannot make these policy combinations valid.
+    }
 }
