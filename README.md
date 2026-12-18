@@ -342,6 +342,7 @@ The left diagrams show abstract structure; the right diagrams give concrete exam
   - [Structural equality](#structural-equality)
   - [Membership and access](#membership-and-access)
   - [Domain-specific composites](#domain-specific-composites)
+  - [Specializing composites through inheritance](#specializing-composites-through-inheritance)
 - [Native Enum Traits](#native-enum-traits)
   - [Working with bit flags](#working-with-bit-flags)
   - [Combine library traits with your own traits](#combine-library-traits-with-your-own-traits)
@@ -1274,6 +1275,96 @@ $order->equalsExactly($reversed); // false
 Structural equality does not compare subclass identity or extra state. Both order policies preserve input order. See [domain-specific composites](https://github.com/gachakra/php-enumex/blob/4e75f09af36f1102ac99422c05b688333d7be5d6/docs/api/enum-composite.md#domain-specific-composites) for subclass and factory contracts.
 
 See [OrderState](https://github.com/gachakra/php-enumex/blob/275e7f009abb2cd9322c3f0fe649b7411a1c666b/examples/NativeExtension/Composite/OrderState.php) for the runnable order state example, and [EnumComposite](https://github.com/gachakra/php-enumex/blob/21843ce4cc3856c09260422236763ce2a54c3fc8/examples/NativeExtension/Composite/EnumComposite.php) for additional examples, including an order status and user role policy, dynamic requirements and duplicate rejection.
+
+### Specializing composites through inheritance
+
+When the same native cases represent different domain concepts, a shared composite base can provide common behavior while its subclasses define their own policies and classification rules.
+
+A migration pipeline describes an ordered sequence of stages, while a data quality plan describes coverage independently of execution order. Both share the work-estimation logic. The following excerpts omit the enum declarations, imports, shared final constructor and validation logic included in the runnable example.
+
+```php
+abstract readonly class ProcessingPlan extends EnumComposite {
+    use InheritedCompositeFactories;
+
+    // Shared final constructor and input validation ...
+
+    /** @param list<UnitEnum> $cases */
+    protected static function createComposite(
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
+    ): static {
+        return new static($order, $duplicates, ...$cases);
+    }
+
+    // Shared estimatedWork() and requires() ...
+
+    abstract public function purpose(): PipelinePurpose;
+}
+
+final readonly class MigrationPipeline extends ProcessingPlan {
+
+    // Validate order sensitivity and reject duplicate removal ...
+
+    public function purpose(): PipelinePurpose {
+        return match ($this->unwrap()) {
+            [QualityCheck::Validate, DataOperation::Transform, QualityCheck::Validate]
+                => PipelinePurpose::ValidatedMigration,
+
+            [QualityCheck::Validate, DataOperation::Transform, DataOperation::Enrich, QualityCheck::Validate]
+                => PipelinePurpose::EnrichedMigration,
+
+            default => PipelinePurpose::Custom,
+        };
+    }
+}
+
+final readonly class DataQualityPlan extends ProcessingPlan {
+
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Remove,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
+    // Validate order insensitivity ...
+
+    public function purpose(): PipelinePurpose {
+        return match (true) {
+            $this->equals(self::of(QualityCheck::Schema, QualityCheck::Uniqueness))
+                => PipelinePurpose::DataQuality,
+
+            default => PipelinePurpose::Custom,
+        };
+    }
+}
+```
+
+```php
+$migration = MigrationPipeline::of(
+    QualityCheck::Validate, DataOperation::Transform, QualityCheck::Validate,
+);
+
+$quality = DataQualityPlan::of(
+    QualityCheck::Schema, QualityCheck::Uniqueness, QualityCheck::Uniqueness,
+);
+
+$migration->purpose();       // PipelinePurpose::ValidatedMigration
+$quality->purpose();         // PipelinePurpose::DataQuality
+$migration->estimatedWork(); // 9
+$quality->estimatedWork();   // 3
+
+$migration->orderPolicy();      // CompositeOrder::Sensitive
+$migration->duplicatesPolicy(); // CompositeDuplicates::Preserve
+$quality->orderPolicy();        // CompositeOrder::Insensitive
+$quality->duplicatesPolicy();   // CompositeDuplicates::Remove
+```
+
+Both subclasses inherit `of()`. Overriding `as()` defines the defaults for both factory entry points, and the shared construction hook returns the concrete subtype. The full example rejects incompatible policy choices rather than silently replacing them.
+
+Use inheritance when domain behavior or supported operations differ; use policy selection when the same rules apply to differently composed values. See [ProcessingPipeline](examples/NativeExtension/Composite/ProcessingPipeline.php), [RewardCombination](examples/NativeExtension/Composite/RewardCombination.php) (separate sequence and collection reward rules), and [CustomerBehavior](examples/NativeExtension/Composite/CustomerBehavior.php) (journeys, engagement and distinct feature usage) for runnable examples.
 
 ## Native Enum Traits
 
