@@ -65,114 +65,115 @@ $units->fromName($name)->value();    // 1048576
 
 **Playing with combinations**
 
-Imagine a one-day tour: sightseeing at the beach and museum, a break at the hotel, then a sunset at the beach, dinner and drinks.
-
-```php
-use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
-use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
-
-$stops = [
-    Hub::Hotel,
-    Attraction::Beach,
-    Attraction::Museum,
-    Hub::Hotel,
-    Attraction::Beach, // Sunset chilling
-    Dining::Restaurant,
-    Dining::Bar,
-    Hub::Hotel,        // Sleep deeply
-];
-
-$itinerary = TourPattern::as(
-    CompositeOrder::Sensitive,
-    CompositeDuplicates::Preserve,
-)->of(...$stops);
-
-$visitProfile = TourPattern::as(
-    CompositeOrder::Insensitive,
-    CompositeDuplicates::Preserve,
-)->of(...$stops);
-
-$destinationCoverage = TourPattern::as(
-    CompositeOrder::Insensitive,
-    CompositeDuplicates::Remove,
-)->of(...$stops);
-
-
-$itinerary->estimatedCost();           // 10000 (JPY)
-$visitProfile->estimatedCost();        // 10500
-$destinationCoverage->estimatedCost(); //  9000
-```
-
-Same stops, different compositions, different behavior.
-
-By extending `EnumComposite`, you can define domain-specific behavior based on order, multiplicity, and combinations of native enum cases.
+Imagine a combat game where players can compose their own attack combos from a finite set of actions.
 
 ```php
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
 use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
+use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
+use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 
-final readonly class TourPattern extends EnumComposite {
+enum Attack {
+    case Punch;
+    case Kick;
+    case Slash;
+}
+
+enum Skill {
+    case Dash;
+    case Jump;
+    case Guard;
+}
+
+final readonly class CombatCombo extends EnumComposite {
     use InheritedCompositeFactories;
 
     // ...
 
-    public function subtotal(): int {
-        $total = 0;
-
-        foreach ($this as $stop) {
-            $total += match ($stop) {
-                Attraction::Beach    => 2000,
-                Attraction::Museum   => 1500,
-                Attraction::Mountain => 3000,
-                Dining::Restaurant   => 4000,
-                Dining::Bar          => 2500,
-
-                Hub::Hotel,
-                Hub::Airport,
-                Hub::CityCenter      => 0,
-
-                default => throw new LogicException('Unexpected destination'),
-            };
-        }
-
-        return $total;
+    private function sequenceBonus(): int {
+        return match ($this->unwrap()) {
+            [Attack::Punch, Attack::Kick]                             =>   350,
+            [Attack::Kick, Attack::Punch]                             =>   720,
+            [Skill::Dash, Attack::Punch, Attack::Punch]               => 1_850,
+            [Attack::Punch, Attack::Punch, Attack::Kick]              => 4_200,
+            [Attack::Punch, Skill::Dash, Attack::Kick, Attack::Punch] => 8_650,
+            default                                                   =>     0,
+        };
     }
 
-    // Apply only the largest eligible discount. Sequence discounts require an ordered itinerary.
-    public function discount(): int {
+    private function combinationBonus(): int {
         return match (true) {
-            $this->orderPolicy() === CompositeOrder::Sensitive
-                && $this->hasConsecutiveStops(
-                    Dining::Restaurant,
-                    Dining::Bar,
-                ) => 2000,
+            $this->equalsIgnoringOrder(EnumComposite::of(
+                Attack::Punch, Skill::Dash, Attack::Kick, Attack::Punch,
+            )) => 2_750,
 
-            $this->hasAll(
-                Attraction::Beach,
-                Attraction::Beach,
-                Attraction::Museum,
-            ) => 1500,
-
-            $this->hasAll(
-                Dining::Restaurant,
-                Dining::Bar,
-            ) => 1000,
+            $this->equalsIgnoringOrder(EnumComposite::of(
+                Attack::Punch, Skill::Dash, Attack::Kick,
+            )) => 950,
 
             default => 0,
         };
     }
 
-    public function estimatedCost(): int {
-        return $this->subtotal() - $this->discount();
+    public function bonus(): int {
+        return match ($this->orderPolicy()) {
+            CompositeOrder::Sensitive   => $this->sequenceBonus(),
+            CompositeOrder::Insensitive => $this->combinationBonus(),
+        };
     }
 
     // ...
 }
 ```
 
-The fictional prices and discounts cover activities and dining only. The largest eligible discount applies once; the distinct-destination composition estimates a plan with one visit per destination, not the cost of the original itinerary. Lodging and transport are excluded.
+```php
+$actions = [
+    Attack::Punch,
+    Skill::Dash,
+    Attack::Kick,
+    Attack::Punch,
+];
 
-See [TourPattern](https://github.com/gachakra/php-enumex/blob/cc5706d5322d5b5889db5618db5ade45bb9d2b28/examples/NativeExtension/Composite/TourPattern.php) for the complete runnable example, including enum definitions, construction, validation and structural comparison.
+$dashFinisher = CombatCombo::of(...$actions);
+
+$freestyleCombo = CombatCombo::as(
+    CompositeOrder::Insensitive,
+    CompositeDuplicates::Preserve,
+)->of(...$actions);
+
+$varietyCombo = CombatCombo::as(
+    CompositeOrder::Insensitive,
+    CompositeDuplicates::Remove,
+)->of(...$actions);
+
+
+$dashFinisher->bonus();    // 8_650
+$freestyleCombo->bonus();  // 2_750
+$varietyCombo->bonus();    //   950
+```
+
+Same actions, different compositions, different behavior.
+
+```php
+$dashFinisher->equals($freestyleCombo);               // false
+$dashFinisher->equalsExactly($freestyleCombo);        // true
+$freestyleCombo->equalsIgnoringOrder($varietyCombo);  // false
+
+$reordered = [
+    Attack::Punch,
+    Attack::Punch,
+    Attack::Kick,
+    Skill::Dash,
+];
+
+$dashFinisher->evaluate(...$reordered);    // WrongSequence
+$freestyleCombo->evaluate(...$reordered);  // Activated
+$varietyCombo->evaluate(...$reordered);    // WrongActions
+```
+
+Ordered combos earn sequence bonuses; unordered combos earn combination bonuses under different fictional scoring rules. The order policy governs structural comparison. Duplicate removal keeps only the first occurrence of each action in the definition; actual actions are not deduplicated during evaluation.
+
+See [CombatGameCombo](examples/NativeExtension/Composite/CombatGameCombo.php) for the complete runnable example, including construction, validation, base power and evaluation.
 
 ## Core native enum abstractions
 
@@ -1253,7 +1254,7 @@ See [membership, access and serialization contracts](https://github.com/gachakra
 
 ### Domain-specific composites
 
-The opening [TourPattern example](#playing-with-combinations) uses inherited factories to vary construction policies. The [OrderState example](#6-decisions-based-on-combinations-of-enum-cases) shows how a subclass can name the roles of its components and add domain-specific behavior. Use typed properties when roles matter. All retained cases participate in structural comparison; the duplicate policy alone does not enforce one case per enum type.
+The opening [CombatCombo example](#playing-with-combinations) uses inherited factories to vary construction policies. The [OrderState example](#6-decisions-based-on-combinations-of-enum-cases) shows how a subclass can name the roles of its components and add domain-specific behavior. Use typed properties when roles matter. All retained cases participate in structural comparison; the duplicate policy alone does not enforce one case per enum type.
 
 Because OrderState selects order-insensitive comparison, a standard composite retaining the same cases in a different order is structurally equal:
 

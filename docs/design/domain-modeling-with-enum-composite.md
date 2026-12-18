@@ -44,13 +44,14 @@ A dynamically constructed value can have deterministic behavior. The common rule
 For example, a custom CombatCombo can sum an action's power using match on each case, then add a bonus for an exact sequence:
 
 ~~~php
-public function bonus(): int {
+private function sequenceBonus(): int {
     return match ($this->unwrap()) {
-        [Attack::Punch, Attack::Kick]                => 10,
-        [Attack::Kick, Attack::Punch]                => 15,
-        [Skill::Dash, Attack::Punch, Attack::Punch]  => 30,
-        [Attack::Punch, Attack::Punch, Attack::Kick] => 50,
-        default                                    =>  0,
+        [Attack::Punch, Attack::Kick]                             =>   350,
+        [Attack::Kick, Attack::Punch]                             =>   720,
+        [Skill::Dash, Attack::Punch, Attack::Punch]               => 1_850,
+        [Attack::Punch, Attack::Punch, Attack::Kick]              => 4_200,
+        [Attack::Punch, Skill::Dash, Attack::Kick, Attack::Punch] => 8_650,
+        default                                                   =>     0,
     };
 }
 ~~~
