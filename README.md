@@ -175,7 +175,7 @@ $varietyCombo->evaluate(...$reordered);    // WrongActions
 
 Ordered combos earn sequence bonuses; unordered combos earn combination bonuses under different fictional scoring rules. The order policy governs structural comparison. Duplicate removal keeps only the first occurrence of each action in the definition; actual actions are not deduplicated during evaluation.
 
-See [CombatGameCombo](examples/NativeExtension/Composite/CombatGameCombo.php) for the complete runnable example, including construction, validation, base power and evaluation.
+See [CombatGameCombo](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/examples/NativeExtension/Composite/CombatGameCombo.php) for the complete runnable example, including construction, validation, base power and evaluation.
 
 ## Core native enum abstractions
 
@@ -342,6 +342,7 @@ The left diagrams show abstract structure; the right diagrams give concrete exam
   - [Structural equality](#structural-equality)
   - [Membership and access](#membership-and-access)
   - [Domain-specific composites](#domain-specific-composites)
+  - [Specializing composites through inheritance](#specializing-composites-through-inheritance)
 - [Native Enum Traits](#native-enum-traits)
   - [Working with bit flags](#working-with-bit-flags)
   - [Combine library traits with your own traits](#combine-library-traits-with-your-own-traits)
@@ -357,13 +358,15 @@ The Composer package is `notonza/php-enumex` (formerly `gachakra/php-enum`). Its
 
 The library requires PHP `^8.4`. Development and testing require PHP 8.4.1 or later within that range because of the PHPUnit version in `composer.lock`.
 
-This README documents the v3 API. The native extension namespaces and mapping and qualified-formatting APIs include breaking changes from v2. To install the v3 release:
+This README documents the v4 API. To install the v4 release:
 
 ```bash
-composer require notonza/php-enumex:^3.0
+composer require notonza/php-enumex:^4.0
 ```
 
-**Upgrading from v2?** [v2.0.0 README](https://github.com/gachakra/php-enumex/blob/v2.0.0/README.md) · [Migration from v2 to v3](https://github.com/gachakra/php-enumex/blob/5c5a1c99e403fd59c5fd692e798ac005dfaa7de2/docs/api/migration-v3.md)
+**Upgrading from v3?** Rename any subclass methods that conflict with the new final policy accessors. PHP's native object comparison (`==`) now also observes the retained duplicate policy. See [order and duplicate policies](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/docs/api/enum-composite.md#order-and-duplicate-policies) and [structural equality](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/docs/api/enum-composite.md#structural-equality) for migration guidance.
+
+**Upgrading from v2?** The native extension namespaces and mapping and qualified-formatting APIs changed in v3. [v2.0.0 README](https://github.com/gachakra/php-enumex/blob/v2.0.0/README.md) · [Migration from v2 to v3](https://github.com/gachakra/php-enumex/blob/5c5a1c99e403fd59c5fd692e798ac005dfaa7de2/docs/api/migration-v3.md)
 
 ### Local development from a Git checkout
 
@@ -918,7 +921,7 @@ $order === $another;      // false
 $order->equals($another); // true
 ```
 
-See [OrderState](https://github.com/gachakra/php-enumex/blob/275e7f009abb2cd9322c3f0fe649b7411a1c666b/examples/NativeExtension/Composite/OrderState.php) for the runnable example.
+See [OrderState](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/examples/NativeExtension/Composite/OrderState.php) for the runnable example.
 
 A different combination can represent a later state:
 
@@ -1215,18 +1218,18 @@ count($requirements); // 3
 $requirements->has(Requirement::AddressVerification); // true
 ```
 
-When merging requirements, a repeated verification is needed only once, and the order does not affect comparison. Both order policies preserve input order in storage and iteration. See [order and duplicate policies](https://github.com/gachakra/php-enumex/blob/4e75f09af36f1102ac99422c05b688333d7be5d6/docs/api/enum-composite.md#order-and-duplicate-policies) for the complete contract.
+When merging requirements, a repeated verification is needed only once, and the order does not affect comparison. Both order policies preserve input order in storage and iteration. See [order and duplicate policies](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/docs/api/enum-composite.md#order-and-duplicate-policies) for the complete contract.
 
 | Order | Preserve | Remove | Reject |
 | --- | --- | --- | --- |
 | Sensitive | Sequence | Ordered unique sequence | Ordered unique sequence (validated) |
 | Insensitive | Multiset | Set | Set (validated) |
 
-For more policy examples, see [Composite / ConstructionPolicies](https://github.com/gachakra/php-enumex/blob/21843ce4cc3856c09260422236763ce2a54c3fc8/examples/NativeExtension/Composite/ConstructionPolicies.php): merge or validate an ordered workflow, compare package contents including quantities, and validate an unordered set of notification channels. Together with the examples above, these cover all six construction-policy combinations.
+For more policy examples, see [Composite / ConstructionPolicies](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/examples/NativeExtension/Composite/ConstructionPolicies.php): merge or validate an ordered workflow, compare package contents including quantities, and validate an unordered set of notification channels. Together with the examples above, these cover all six construction-policy combinations.
 
 ### Structural equality
 
-Compare the retained sequence with `equalsExactly()`, multiplicities with `equalsIgnoringOrder()`, or use the configured order policy with `equals()`. See [structural equality](https://github.com/gachakra/php-enumex/blob/4e75f09af36f1102ac99422c05b688333d7be5d6/docs/api/enum-composite.md#structural-equality) for the full comparison contract.
+Compare the retained sequence with `equalsExactly()`, multiplicities with `equalsIgnoringOrder()`, or use the configured order policy with `equals()`. See [structural equality](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/docs/api/enum-composite.md#structural-equality) for the full comparison contract.
 
 For example, the same countries in a different order have the same multiplicities but are not the same sequence:
 
@@ -1252,7 +1255,7 @@ $a->equals($b); // true
 
 Use `has()`, `hasAll()`, and `hasAny()` to check membership; `at()` accesses cases by zero-based index. Native PHP serialization is not supported.
 
-See [membership, access and serialization contracts](https://github.com/gachakra/php-enumex/blob/4e75f09af36f1102ac99422c05b688333d7be5d6/docs/api/enum-composite.md#membership-and-access).
+See [membership, access and serialization contracts](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/docs/api/enum-composite.md#membership-and-access).
 
 ### Domain-specific composites
 
@@ -1271,9 +1274,99 @@ $order->equals($reversed);        // true
 $order->equalsExactly($reversed); // false
 ```
 
-Structural equality does not compare subclass identity or extra state. Both order policies preserve input order. See [domain-specific composites](https://github.com/gachakra/php-enumex/blob/4e75f09af36f1102ac99422c05b688333d7be5d6/docs/api/enum-composite.md#domain-specific-composites) for subclass and factory contracts.
+Structural equality does not compare subclass identity or extra state. Both order policies preserve input order. See [domain-specific composites](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/docs/api/enum-composite.md#domain-specific-composites) for subclass and factory contracts.
 
-See [OrderState](https://github.com/gachakra/php-enumex/blob/275e7f009abb2cd9322c3f0fe649b7411a1c666b/examples/NativeExtension/Composite/OrderState.php) for the runnable order state example, and [EnumComposite](https://github.com/gachakra/php-enumex/blob/21843ce4cc3856c09260422236763ce2a54c3fc8/examples/NativeExtension/Composite/EnumComposite.php) for additional examples, including an order status and user role policy, dynamic requirements and duplicate rejection.
+See [OrderState](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/examples/NativeExtension/Composite/OrderState.php) for the runnable order state example, and [EnumComposite](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/examples/NativeExtension/Composite/EnumComposite.php) for additional examples, including an order status and user role policy, dynamic requirements and duplicate rejection.
+
+### Specializing composites through inheritance
+
+When the same native cases represent different domain concepts, a shared composite base can provide common behavior while its subclasses define their own policies and classification rules.
+
+A migration pipeline describes an ordered sequence of stages, while a data quality plan describes coverage independently of execution order. Both share the work-estimation logic. The following excerpts omit the enum declarations, imports, shared final constructor and validation logic included in the runnable example.
+
+```php
+abstract readonly class ProcessingPlan extends EnumComposite {
+    use InheritedCompositeFactories;
+
+    // Shared final constructor and input validation ...
+
+    /** @param list<UnitEnum> $cases */
+    protected static function createComposite(
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
+    ): static {
+        return new static($order, $duplicates, ...$cases);
+    }
+
+    // Shared estimatedWork() and requires() ...
+
+    abstract public function purpose(): PipelinePurpose;
+}
+
+final readonly class MigrationPipeline extends ProcessingPlan {
+
+    // Validate order sensitivity and reject duplicate removal ...
+
+    public function purpose(): PipelinePurpose {
+        return match ($this->unwrap()) {
+            [QualityCheck::Validate, DataOperation::Transform, QualityCheck::Validate]
+                => PipelinePurpose::ValidatedMigration,
+
+            [QualityCheck::Validate, DataOperation::Transform, DataOperation::Enrich, QualityCheck::Validate]
+                => PipelinePurpose::EnrichedMigration,
+
+            default => PipelinePurpose::Custom,
+        };
+    }
+}
+
+final readonly class DataQualityPlan extends ProcessingPlan {
+
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Remove,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
+    // Validate order insensitivity ...
+
+    public function purpose(): PipelinePurpose {
+        return match (true) {
+            $this->equals(self::of(QualityCheck::Schema, QualityCheck::Uniqueness))
+                => PipelinePurpose::DataQuality,
+
+            default => PipelinePurpose::Custom,
+        };
+    }
+}
+```
+
+```php
+$migration = MigrationPipeline::of(
+    QualityCheck::Validate, DataOperation::Transform, QualityCheck::Validate,
+);
+
+$quality = DataQualityPlan::of(
+    QualityCheck::Schema, QualityCheck::Uniqueness, QualityCheck::Uniqueness,
+);
+
+$migration->purpose();       // PipelinePurpose::ValidatedMigration
+$quality->purpose();         // PipelinePurpose::DataQuality
+$migration->estimatedWork(); // 9
+$quality->estimatedWork();   // 3
+
+$migration->orderPolicy();      // CompositeOrder::Sensitive
+$migration->duplicatesPolicy(); // CompositeDuplicates::Preserve
+$quality->orderPolicy();        // CompositeOrder::Insensitive
+$quality->duplicatesPolicy();   // CompositeDuplicates::Remove
+```
+
+Both subclasses inherit `of()`. Overriding `as()` defines the defaults for both factory entry points, and the shared construction hook returns the concrete subtype. The full example rejects incompatible policy choices rather than silently replacing them.
+
+Use inheritance when domain behavior or supported operations differ; use policy selection when the same rules apply to differently composed values. See [ProcessingPipeline](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/examples/NativeExtension/Composite/ProcessingPipeline.php), [RewardCombination](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/examples/NativeExtension/Composite/RewardCombination.php) (separate sequence and collection reward rules), and [CustomerBehavior](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/examples/NativeExtension/Composite/CustomerBehavior.php) (journeys, engagement and distinct feature usage) for runnable examples.
 
 ## Native Enum Traits
 
@@ -1391,7 +1484,7 @@ ShipmentStatus::joinValues(';', skipEmpty: true); // '0;1;2'
 
 ## Detailed documentation
 
-See the [documentation index](https://github.com/gachakra/php-enumex/blob/5c5a1c99e403fd59c5fd692e798ac005dfaa7de2/docs/README.md) for the complete API reference, [public namespaces](https://github.com/gachakra/php-enumex/blob/5c5a1c99e403fd59c5fd692e798ac005dfaa7de2/docs/api/README.md), migration guide and development documentation.
+See the [documentation index](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/docs/README.md) for the complete API reference, [public namespaces](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/docs/api/README.md), migration guide and development documentation.
 
 ## Running the native enum examples
 
@@ -1401,7 +1494,7 @@ After [setting up your development environment](#local-development-from-a-git-ch
 php -d zend.assertions=1 examples/NativeExtension/Presentation/OrderStatus.php
 ```
 
-See the [complete example list](https://github.com/gachakra/php-enumex/blob/465f581a14e3eea936f286096de3c28c80c709c0/docs/development/examples.md). Examples are not included in Composer dist archives.
+See the [complete example list](https://github.com/gachakra/php-enumex/blob/9cb1e3920004f910a6afb4524716b0771287bf2e/docs/development/examples.md). Examples are not included in Composer dist archives.
 
 ### Running examples in Docker
 

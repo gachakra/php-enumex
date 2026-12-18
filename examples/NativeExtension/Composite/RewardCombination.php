@@ -11,6 +11,7 @@ use LogicException;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeDuplicates;
 use Notonza\PhpEnumEx\Extension\Composite\CompositeOrder;
 use Notonza\PhpEnumEx\Extension\Composite\EnumComposite;
+use Notonza\PhpEnumEx\Extension\Composite\EnumCompositeBuilder;
 use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
 use UnitEnum;
 
@@ -33,17 +34,17 @@ enum Reward {
     case GrandPrize;
 }
 
-// A campaign may reward a sequence, a multiset, or distinct collected types.
-// The same class represents both collected stamps and the patterns to match.
-final readonly class RewardCombination extends EnumComposite {
+// A campaign may reward a sequence or a collection of stamps.
+// The shared vocabulary and runtime rule matching belong to the base type.
+abstract readonly class RewardCombination extends EnumComposite {
     use InheritedCompositeFactories;
 
-    /** @param list<UnitEnum> $cases */
-    protected static function createComposite(
+    // All subclasses share this input vocabulary and constructor contract.
+    final protected function __construct(
         CompositeOrder      $order,
         CompositeDuplicates $duplicates,
-        array               $cases,
-    ): static {
+        UnitEnum         ...$cases,
+    ) {
         if ($cases === []) {
             throw new InvalidArgumentException('A combination requires at least one stamp');
         }
@@ -54,57 +55,22 @@ final readonly class RewardCombination extends EnumComposite {
             }
         }
 
-        return new self(
-            $order,
-            $duplicates,
-            ...$cases,
-        );
+        parent::__construct($order, $duplicates, ...$cases);
     }
 
-    public function reward(): Reward {
-        return match ($this->orderPolicy()) {
-            CompositeOrder::Sensitive   => $this->sequenceReward(),
-            CompositeOrder::Insensitive => $this->collectionReward(),
-        };
+    /** @param list<UnitEnum> $cases */
+    protected static function createComposite(
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
+    ): static {
+        return new static($order, $duplicates, ...$cases);
     }
 
-    private function sequenceReward(): Reward {
-        return match ($this->unwrap()) {
-            [SpecialStamp::Crown, SpecialStamp::Crown, SpecialStamp::Crown] => Reward::GrandPrize,
-            [FruitStamp::Apple, SpecialStamp::Star, FruitStamp::Apple]     => Reward::SpecialPrize,
-            [FruitStamp::Apple, FruitStamp::Apple, FruitStamp::Apple]      => Reward::FirstPrize,
-            [FruitStamp::Apple, SpecialStamp::Star]                       => Reward::Coupon,
-            [FruitStamp::Orange, FruitStamp::Banana]                      => Reward::Coupon,
-            default                                                      => Reward::None,
-        };
-    }
+    abstract public function reward(): Reward;
 
-    private function collectionReward(): Reward {
-        return match (true) {
-            $this->equalsIgnoringOrder(EnumComposite::of(
-                SpecialStamp::Crown, SpecialStamp::Crown, SpecialStamp::Crown,
-            )) => Reward::GrandPrize,
-
-            $this->equalsIgnoringOrder(EnumComposite::of(
-                FruitStamp::Apple, SpecialStamp::Star, FruitStamp::Apple,
-            )) => Reward::SpecialPrize,
-
-            $this->equalsIgnoringOrder(EnumComposite::of(
-                FruitStamp::Apple, FruitStamp::Apple, FruitStamp::Apple,
-            )) => Reward::FirstPrize,
-
-            $this->equalsIgnoringOrder(EnumComposite::of(
-                FruitStamp::Apple, SpecialStamp::Star,
-            )),
-            $this->equalsIgnoringOrder(EnumComposite::of(
-                FruitStamp::Orange, FruitStamp::Banana,
-            )) => Reward::Coupon,
-
-            default => Reward::None,
-        };
-    }
-
-    // Runtime-defined campaign rules. The first equal pattern wins.
+    // Runtime-defined campaign rules share the comparison policy, not a reward table.
+    // The first equal pattern wins.
     public function rewardFrom(RewardRule ...$rules): Reward {
         foreach ($rules as $rule) {
             if ($this->orderPolicy() !== $rule->pattern->orderPolicy()) {
@@ -122,6 +88,82 @@ final readonly class RewardCombination extends EnumComposite {
     }
 }
 
+final readonly class SequenceRewardCombination extends RewardCombination {
+
+    /** @param list<UnitEnum> $cases */
+    protected static function createComposite(
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
+    ): static {
+        if ($order !== CompositeOrder::Sensitive) {
+            throw new InvalidArgumentException('A sequence reward requires order sensitivity');
+        }
+
+        return parent::createComposite($order, $duplicates, $cases);
+    }
+
+    public function reward(): Reward {
+        return match ($this->unwrap()) {
+            [SpecialStamp::Crown, SpecialStamp::Crown, SpecialStamp::Crown] => Reward::GrandPrize,
+            [FruitStamp::Apple, SpecialStamp::Star, FruitStamp::Apple]     => Reward::SpecialPrize,
+            [FruitStamp::Apple, FruitStamp::Apple, FruitStamp::Apple]      => Reward::FirstPrize,
+            [FruitStamp::Apple, SpecialStamp::Star]                       => Reward::Coupon,
+            [FruitStamp::Orange, FruitStamp::Banana]                      => Reward::Coupon,
+            default                                                      => Reward::None,
+        };
+    }
+}
+
+final readonly class CollectionRewardCombination extends RewardCombination {
+
+    /** @return EnumCompositeBuilder<static> */
+    public static function as(
+        CompositeOrder      $order = CompositeOrder::Insensitive,
+        CompositeDuplicates $duplicates = CompositeDuplicates::Preserve,
+    ): EnumCompositeBuilder {
+        return self::createCompositeBuilder($order, $duplicates);
+    }
+
+    /** @param list<UnitEnum> $cases */
+    protected static function createComposite(
+        CompositeOrder      $order,
+        CompositeDuplicates $duplicates,
+        array               $cases,
+    ): static {
+        if ($order !== CompositeOrder::Insensitive) {
+            throw new InvalidArgumentException('A collection reward requires order insensitivity');
+        }
+
+        return parent::createComposite($order, $duplicates, $cases);
+    }
+
+    public function reward(): Reward {
+        return match (true) {
+            $this->equals(self::of(
+                SpecialStamp::Crown, SpecialStamp::Crown, SpecialStamp::Crown,
+            )) => Reward::GrandPrize,
+
+            $this->equals(self::of(
+                FruitStamp::Apple, SpecialStamp::Star, FruitStamp::Apple,
+            )) => Reward::SpecialPrize,
+
+            $this->equals(self::of(
+                FruitStamp::Apple, FruitStamp::Apple, FruitStamp::Apple,
+            )) => Reward::FirstPrize,
+
+            $this->equals(self::of(
+                FruitStamp::Apple, SpecialStamp::Star,
+            )),
+            $this->equals(self::of(
+                FruitStamp::Orange, FruitStamp::Banana,
+            )) => Reward::Coupon,
+
+            default => Reward::None,
+        };
+    }
+}
+
 final readonly class RewardRule {
 
     public function __construct(
@@ -132,53 +174,55 @@ final readonly class RewardRule {
 
 $collectedStamps = [FruitStamp::Apple, SpecialStamp::Star, FruitStamp::Apple];
 
-$sequenceCampaign = RewardCombination::of(...$collectedStamps);
+$sequenceCampaign = SequenceRewardCombination::of(...$collectedStamps);
 
-$collectionCampaign = RewardCombination::as(
-    CompositeOrder::Insensitive,
-    CompositeDuplicates::Preserve,
-)->of(...$collectedStamps);
+$collectionCampaign = CollectionRewardCombination::of(...$collectedStamps);
 
-$varietyCampaign = RewardCombination::as(
-    CompositeOrder::Insensitive,
-    CompositeDuplicates::Remove,
-)->of(...$collectedStamps);
+// Same collection reward rules, but only distinct stamp types contribute.
+$varietyCampaign = CollectionRewardCombination::as(duplicates: CompositeDuplicates::Remove)->of(...$collectedStamps);
+
+assert($sequenceCampaign instanceof SequenceRewardCombination);
+assert($collectionCampaign instanceof CollectionRewardCombination);
+assert($varietyCampaign instanceof CollectionRewardCombination);
+assert($sequenceCampaign->orderPolicy() === CompositeOrder::Sensitive);
+assert($collectionCampaign->orderPolicy() === CompositeOrder::Insensitive);
+assert($collectionCampaign->duplicatesPolicy() === CompositeDuplicates::Preserve);
+assert($varietyCampaign->duplicatesPolicy() === CompositeDuplicates::Remove);
 
 assert($sequenceCampaign->reward() === Reward::SpecialPrize);
 assert($collectionCampaign->reward() === Reward::SpecialPrize);
 assert($varietyCampaign->reward() === Reward::Coupon);
+assert(SequenceRewardCombination::as(duplicates: CompositeDuplicates::Remove)
+    ->of(...$collectedStamps)->reward() === Reward::Coupon);
 assert($varietyCampaign->unwrap() === [FruitStamp::Apple, SpecialStamp::Star]);
 assert(!$sequenceCampaign->equals($collectionCampaign));
 assert($sequenceCampaign->equalsExactly($collectionCampaign));
 assert(!$collectionCampaign->equalsIgnoringOrder($varietyCampaign));
 
-$grandPrize = RewardCombination::of(SpecialStamp::Crown, SpecialStamp::Crown, SpecialStamp::Crown);
-$firstPrize = RewardCombination::of(FruitStamp::Apple, FruitStamp::Apple, FruitStamp::Apple);
+$grandPrize = SequenceRewardCombination::of(SpecialStamp::Crown, SpecialStamp::Crown, SpecialStamp::Crown);
+$firstPrize = SequenceRewardCombination::of(FruitStamp::Apple, FruitStamp::Apple, FruitStamp::Apple);
 
 assert($grandPrize->reward() === Reward::GrandPrize);
 assert($firstPrize->reward() === Reward::FirstPrize);
-assert(RewardCombination::as(CompositeOrder::Insensitive)->of(...$grandPrize->unwrap())->reward() === Reward::GrandPrize);
-assert(RewardCombination::as(CompositeOrder::Insensitive)->of(...$firstPrize->unwrap())->reward() === Reward::FirstPrize);
+assert(CollectionRewardCombination::of(...$grandPrize->unwrap())->reward() === Reward::GrandPrize);
+assert(CollectionRewardCombination::of(...$firstPrize->unwrap())->reward() === Reward::FirstPrize);
 
 $reorderedStamps = [SpecialStamp::Star, FruitStamp::Apple, FruitStamp::Apple];
 
-$reorderedSequence = RewardCombination::of(...$reorderedStamps);
-$reorderedCollection = RewardCombination::as(CompositeOrder::Insensitive)->of(...$reorderedStamps);
+$reorderedSequence = SequenceRewardCombination::of(...$reorderedStamps);
+$reorderedCollection = CollectionRewardCombination::of(...$reorderedStamps);
 
 assert($reorderedSequence->reward() === Reward::None);
 assert($reorderedCollection->reward() === Reward::SpecialPrize);
 assert($collectionCampaign->equals($reorderedCollection));
 assert(!$collectionCampaign->equalsExactly($reorderedCollection));
 
-$extraStamp = RewardCombination::of(...[...$collectedStamps, SpecialStamp::Star]);
+$extraStamp = SequenceRewardCombination::of(...[...$collectedStamps, SpecialStamp::Star]);
 
 assert($extraStamp->reward() === Reward::None);
 assert($extraStamp->hasAll(...$collectedStamps));
 
-$registeredTypes = RewardCombination::as(
-    CompositeOrder::Insensitive,
-    CompositeDuplicates::Reject,
-);
+$registeredTypes = CollectionRewardCombination::as(duplicates: CompositeDuplicates::Reject);
 
 assert($registeredTypes->of(SpecialStamp::Star, FruitStamp::Apple)->equals($varietyCampaign));
 
@@ -190,7 +234,7 @@ try {
 }
 
 // Simulate campaign definitions loaded at runtime, not generated PHP code.
-$patternFactory = RewardCombination::as(CompositeOrder::Insensitive);
+$patternFactory = CollectionRewardCombination::as();
 $specialPattern = $patternFactory->of(...$reorderedStamps);
 $couponPattern  = $patternFactory->of(FruitStamp::Orange, FruitStamp::Banana);
 
@@ -228,15 +272,28 @@ try {
 }
 
 try {
-    RewardCombination::of(Reward::Coupon);
+    SequenceRewardCombination::of(Reward::Coupon);
     throw new LogicException('Expected unsupported stamp rejection');
 } catch (InvalidArgumentException) {
     // A reward is an outcome, not an input stamp.
 }
 
 try {
-    RewardCombination::of();
+    SequenceRewardCombination::of();
     throw new LogicException('Expected empty combination rejection');
 } catch (InvalidArgumentException) {
     // No empty campaign patterns.
+}
+
+// Explicit incompatible order policies are rejected when the value is built.
+foreach ([
+    SequenceRewardCombination::as(CompositeOrder::Insensitive),
+    CollectionRewardCombination::as(CompositeOrder::Sensitive),
+] as $factory) {
+    try {
+        $factory->of(...$collectedStamps);
+        throw new LogicException('Expected incompatible order policy rejection');
+    } catch (InvalidArgumentException) {
+        // The reward subtype determines the comparison context.
+    }
 }
