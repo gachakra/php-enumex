@@ -65,12 +65,12 @@ final readonly class CombatCombo extends EnumComposite {
 
         foreach ($this as $action) {
             $power += match ($action) {
-                Attack::Punch => 10,
-                Attack::Kick  => 20,
-                Attack::Slash => 30,
-                Skill::Dash   =>  5,
-                Skill::Jump   =>  5,
-                Skill::Guard  =>  0,
+                Attack::Punch =>   400,
+                Attack::Kick  =>   850,
+                Attack::Slash => 1_250,
+                Skill::Dash   =>   100,
+                Skill::Jump   =>   150,
+                Skill::Guard  =>     0,
                 default       => throw new LogicException('Unexpected action'),
             };
         }
@@ -87,12 +87,12 @@ final readonly class CombatCombo extends EnumComposite {
 
     private function sequenceBonus(): int {
         return match ($this->unwrap()) {
-            [Attack::Punch, Attack::Kick]                            => 10,
-            [Attack::Kick, Attack::Punch]                            => 15,
-            [Skill::Dash, Attack::Punch, Attack::Punch]               => 30,
-            [Attack::Punch, Attack::Punch, Attack::Kick]              => 50,
-            [Attack::Punch, Skill::Dash, Attack::Kick, Attack::Punch] => 30,
-            default                                                  =>  0,
+            [Attack::Punch, Attack::Kick]                             =>   350,
+            [Attack::Kick, Attack::Punch]                             =>   720,
+            [Skill::Dash, Attack::Punch, Attack::Punch]               => 1_850,
+            [Attack::Punch, Attack::Punch, Attack::Kick]              => 4_200,
+            [Attack::Punch, Skill::Dash, Attack::Kick, Attack::Punch] => 8_650,
+            default                                                   =>     0,
         };
     }
 
@@ -100,11 +100,11 @@ final readonly class CombatCombo extends EnumComposite {
         return match (true) {
             $this->equalsIgnoringOrder(EnumComposite::of(
                 Attack::Punch, Skill::Dash, Attack::Kick, Attack::Punch,
-            )) => 20,
+            )) => 2_750,
 
             $this->equalsIgnoringOrder(EnumComposite::of(
                 Attack::Punch, Skill::Dash, Attack::Kick,
-            )) => 10,
+            )) => 950,
 
             default => 0,
         };
@@ -146,16 +146,16 @@ $varietyCombo = CombatCombo::as(
 )->of(...$actions);
 
 assert(CombatCombo::of(...$actions)->equals($dashFinisher));
-assert($dashFinisher->power() === 45);
-assert($freestyleCombo->power() === 45);
-assert($varietyCombo->power() === 35);
-assert($dashFinisher->bonus() === 30);
-assert($freestyleCombo->bonus() === 20);
-assert($varietyCombo->bonus() === 10);
-assert($dashFinisher->damageFor(...$actions) === 75);
-assert($freestyleCombo->damageFor(...$actions) === 65);
+assert($dashFinisher->power() === 1_750);
+assert($freestyleCombo->power() === 1_750);
+assert($varietyCombo->power() === 1_350);
+assert($dashFinisher->bonus() === 8_650);
+assert($freestyleCombo->bonus() === 2_750);
+assert($varietyCombo->bonus() === 950);
+assert($dashFinisher->damageFor(...$actions) === 10_400);
+assert($freestyleCombo->damageFor(...$actions) === 4_500);
 assert($varietyCombo->damageFor(...$actions) === 0);
-assert($varietyCombo->damageFor(Attack::Kick, Skill::Dash, Attack::Punch) === 45);
+assert($varietyCombo->damageFor(Attack::Kick, Skill::Dash, Attack::Punch) === 2_300);
 
 $reordered = [Attack::Punch, Attack::Punch, Attack::Kick, Skill::Dash];
 
@@ -163,7 +163,7 @@ assert($dashFinisher->evaluate(...$reordered) === ComboResult::WrongSequence);
 assert($freestyleCombo->evaluate(...$reordered) === ComboResult::Activated);
 assert($varietyCombo->evaluate(...$reordered) === ComboResult::WrongActions);
 assert($dashFinisher->damageFor(...$reordered) === 0);
-assert($freestyleCombo->damageFor(...$reordered) === 65);
+assert($freestyleCombo->damageFor(...$reordered) === 4_500);
 
 assert(!$dashFinisher->equals($freestyleCombo));
 assert($dashFinisher->equalsExactly($freestyleCombo));
@@ -173,11 +173,11 @@ assert(!$freestyleCombo->equalsExactly(CombatCombo::as(CompositeOrder::Insensiti
 $customCombo = CombatCombo::of(Skill::Jump, Attack::Slash, Skill::Guard);
 
 assert($customCombo->bonus() === 0);
-assert($customCombo->damageFor(...$customCombo->unwrap()) === 35);
-assert(CombatCombo::of(Attack::Punch, Attack::Kick)->bonus() === 10);
-assert(CombatCombo::of(Attack::Kick, Attack::Punch)->bonus() === 15);
-assert(CombatCombo::of(Skill::Dash, Attack::Punch, Attack::Punch)->bonus() === 30);
-assert(CombatCombo::of(Attack::Punch, Attack::Punch, Attack::Kick)->bonus() === 50);
+assert($customCombo->damageFor(...$customCombo->unwrap()) === 1_400);
+assert(CombatCombo::of(Attack::Punch, Attack::Kick)->bonus() === 350);
+assert(CombatCombo::of(Attack::Kick, Attack::Punch)->bonus() === 720);
+assert(CombatCombo::of(Skill::Dash, Attack::Punch, Attack::Punch)->bonus() === 1_850);
+assert(CombatCombo::of(Attack::Punch, Attack::Punch, Attack::Kick)->bonus() === 4_200);
 assert($customCombo->evaluate(ComboResult::Activated) === ComboResult::WrongActions);
 
 try {

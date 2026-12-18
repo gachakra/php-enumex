@@ -8,6 +8,7 @@ The examples use directory-based `Examples\...` namespaces and are available in 
 php -d zend.assertions=1 examples/NativeExtension/Presentation/OrderStatus.php
 php -d zend.assertions=1 examples/NativeExtension/Composition/OrderStatusBadge.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/EnumComposite.php
+php -d zend.assertions=1 examples/NativeExtension/Composite/OrderState.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/ConstructionPolicies.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/MealOrder.php
 php -d zend.assertions=1 examples/NativeExtension/Composite/RewardCombination.php

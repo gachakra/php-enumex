@@ -15,24 +15,23 @@ use Notonza\PhpEnumEx\Extension\Composite\InheritedCompositeFactories;
 use UnitEnum;
 
 enum Hub {
-    case CityCenter;
+    case Hotel;
     case Airport;
+    case CityCenter;
 }
 
 enum Attraction {
-    case Museum;
     case Beach;
+    case Museum;
     case Mountain;
 }
 
-enum TourRoute {
-    case BeachThenMuseum;
-    case MuseumThenBeach;
-    case MountainCircuit;
-    case Custom;
+enum Dining {
+    case Restaurant;
+    case Bar;
 }
 
-// An itinerary template or a visit profile, not an actual route or reservation.
+// A fictional activity and dining cost model, not a booking or actual travel quote.
 final readonly class TourPattern extends EnumComposite {
     use InheritedCompositeFactories;
 
@@ -47,7 +46,9 @@ final readonly class TourPattern extends EnumComposite {
         }
 
         foreach ($cases as $case) {
-            if (!$case instanceof Hub && !$case instanceof Attraction) {
+            if (!$case instanceof Hub
+                && !$case instanceof Attraction
+                && !$case instanceof Dining) {
                 throw new InvalidArgumentException('Unsupported case for TourPattern');
             }
         }
@@ -55,118 +56,200 @@ final readonly class TourPattern extends EnumComposite {
         return new self($order, $duplicates, ...$cases);
     }
 
-    // Recognizes complete retained stop sequences, not subsequences.
-    public function routeType(): TourRoute {
-        if ($this->orderPolicy() !== CompositeOrder::Sensitive) {
-            throw new LogicException('Route classification requires an ordered itinerary');
-        }
-
-        return match ($this->unwrap()) {
-            [Hub::CityCenter, Attraction::Beach, Hub::CityCenter, Attraction::Museum, Hub::CityCenter]
-                => TourRoute::BeachThenMuseum,
-
-            [Hub::CityCenter, Attraction::Museum, Hub::CityCenter, Attraction::Beach, Hub::CityCenter]
-                => TourRoute::MuseumThenBeach,
-
-            [Hub::Airport, Attraction::Mountain, Hub::Airport]
-                => TourRoute::MountainCircuit,
-
-            default => TourRoute::Custom,
-        };
-    }
-
-    // Counts retained occurrences; a distinct-type profile reports presence, not source frequency.
-    public function visitCount(Hub|Attraction $destination): int {
+    // Counts retained stops, not the frequency of visits before duplicate removal.
+    public function visitCount(Hub|Attraction|Dining $destination): int {
         $count = 0;
 
-        foreach ($this as $case) {
-            if ($case === $destination) {
+        foreach ($this as $stop) {
+            if ($stop === $destination) {
                 $count++;
             }
         }
 
         return $count;
     }
-}
 
-$stops = [
-    Hub::CityCenter, Attraction::Beach, Hub::CityCenter, Attraction::Museum, Hub::CityCenter,
-];
+    public function subtotal(): int {
+        $total = 0;
 
-$guidedTour = TourPattern::of(...$stops);
+        foreach ($this as $stop) {
+            $total += match ($stop) {
+                Attraction::Beach    => 2000,
+                Attraction::Museum   => 1500,
+                Attraction::Mountain => 3000,
+                Dining::Restaurant   => 4000,
+                Dining::Bar          => 2500,
 
-$visits = TourPattern::as(
-    CompositeOrder::Insensitive,
-    CompositeDuplicates::Preserve,
-);
+                Hub::Hotel,
+                Hub::Airport,
+                Hub::CityCenter      => 0,
 
-$destinations = TourPattern::as(
-    CompositeOrder::Insensitive,
-    CompositeDuplicates::Remove,
-);
+                default => throw new LogicException('Unexpected destination'),
+            };
+        }
 
-$visitProfile        = $visits->of(...$stops);
-$destinationCoverage = $destinations->of(...$stops);
+        return $total;
+    }
 
-assert($guidedTour->routeType() === TourRoute::BeachThenMuseum);
-assert($guidedTour->equalsExactly($visitProfile));
-assert(!$guidedTour->equals($visitProfile));
-assert($visitProfile->visitCount(Hub::CityCenter) === 3);
-assert($destinationCoverage->unwrap() === [Hub::CityCenter, Attraction::Beach, Attraction::Museum]);
-assert(!$visitProfile->equalsIgnoringOrder($destinationCoverage));
+    // Apply only the largest eligible discount. Sequence discounts require an ordered itinerary.
+    public function discount(): int {
+        return match (true) {
+            $this->orderPolicy() === CompositeOrder::Sensitive
+                && $this->hasConsecutiveStops(
+                    Dining::Restaurant,
+                    Dining::Bar,
+                ) => 2000,
 
-$alternateStops = [
-    Hub::CityCenter, Attraction::Museum, Hub::CityCenter, Attraction::Beach, Hub::CityCenter,
-];
+            $this->hasAll(
+                Attraction::Beach,
+                Attraction::Beach,
+                Attraction::Museum,
+            ) => 1500,
 
-$alternateTour = TourPattern::of(...$alternateStops);
+            $this->hasAll(
+                Dining::Restaurant,
+                Dining::Bar,
+            ) => 1000,
 
-assert($alternateTour->routeType() === TourRoute::MuseumThenBeach);
-assert(!$guidedTour->equals($alternateTour));
-assert($guidedTour->equalsIgnoringOrder($alternateTour));
-assert($visitProfile->equals($visits->of(...$alternateStops)));
-assert(!$visitProfile->equalsExactly($visits->of(...$alternateStops)));
-assert($destinationCoverage->equals($destinations->of(...$alternateStops)));
+            default => 0,
+        };
+    }
 
-$withoutIntermediateReturn = [
-    Hub::CityCenter, Attraction::Beach, Attraction::Museum, Hub::CityCenter,
-];
+    public function estimatedCost(): int {
+        return $this->subtotal() - $this->discount();
+    }
 
-assert(TourPattern::of(...$withoutIntermediateReturn)->routeType() === TourRoute::Custom);
-assert(!$visitProfile->equals($visits->of(...$withoutIntermediateReturn)));
-assert($destinationCoverage->equals($destinations->of(...$withoutIntermediateReturn)));
-assert($visitProfile->hasAll(Hub::CityCenter, Hub::CityCenter, Hub::CityCenter));
-assert(!$destinationCoverage->hasAll(Hub::CityCenter, Hub::CityCenter));
+    private function hasConsecutiveStops(
+        Hub|Attraction|Dining $first,
+        Hub|Attraction|Dining $second,
+    ): bool {
+        $stops = $this->unwrap();
 
-$mountainTour = TourPattern::of(Hub::Airport, Attraction::Mountain, Hub::Airport);
+        foreach ($stops as $index => $stop) {
+            if ($stop === $first && ($stops[$index + 1] ?? null) === $second) {
+                return true;
+            }
+        }
 
-assert($mountainTour->routeType() === TourRoute::MountainCircuit);
-assert($mountainTour->visitCount(Hub::Airport) === 2);
-assert($mountainTour->visitCount(Attraction::Beach) === 0);
-assert(TourPattern::of(
-    Hub::Airport, Attraction::Mountain, Hub::Airport, Attraction::Beach,
-)->routeType() === TourRoute::Custom);
-
-// A template may be incomplete; no stops is an empty custom template.
-assert(TourPattern::of()->routeType() === TourRoute::Custom);
-assert($destinations->of()->isEmpty());
-
-foreach ([$visitProfile, $destinationCoverage] as $profile) {
-    try {
-        $profile->routeType();
-        throw new InvalidArgumentException('Expected ordered itinerary requirement');
-    } catch (LogicException $exception) {
-        assert($exception->getMessage() === 'Route classification requires an ordered itinerary');
+        return false;
     }
 }
 
-// Ordered classifications preserve all supplied occurrences, including repeated stops.
+// One day: sightseeing, a hotel break, sunset at the beach, dinner and drinks.
+$stops = [
+    Hub::Hotel,
+    Attraction::Beach,
+    Attraction::Museum,
+    Hub::Hotel,
+    Attraction::Beach, // Sunset chilling
+    Dining::Restaurant,
+    Dining::Bar,
+    Hub::Hotel,        // Sleep deeply
+];
+
+$itinerary = TourPattern::as(
+    CompositeOrder::Sensitive,
+    CompositeDuplicates::Preserve,
+)->of(...$stops);
+
+$visitProfile = TourPattern::as(
+    CompositeOrder::Insensitive,
+    CompositeDuplicates::Preserve,
+)->of(...$stops);
+
+$destinationCoverage = TourPattern::as(
+    CompositeOrder::Insensitive,
+    CompositeDuplicates::Remove,
+)->of(...$stops);
+
+
+$itinerary->estimatedCost();           // 10000 (JPY)
+$visitProfile->estimatedCost();        // 10500
+$destinationCoverage->estimatedCost(); //  9000
+
+assert($itinerary->subtotal() === 12000);
+assert($visitProfile->subtotal() === 12000);
+assert($destinationCoverage->subtotal() === 10000);
+assert($itinerary->discount() === 2000);
+assert($visitProfile->discount() === 1500);
+assert($destinationCoverage->discount() === 1000);
+assert($itinerary->estimatedCost() === 10000);
+assert($visitProfile->estimatedCost() === 10500);
+assert($destinationCoverage->estimatedCost() === 9000);
+
+assert(count($itinerary) === 8);
+assert(count($visitProfile) === 8);
+assert(count($destinationCoverage) === 5);
+assert($visitProfile->visitCount(Hub::Hotel) === 3);
+assert($visitProfile->visitCount(Attraction::Beach) === 2);
+assert($destinationCoverage->visitCount(Hub::Hotel) === 1);
+assert($destinationCoverage->visitCount(Attraction::Beach) === 1);
+assert($destinationCoverage->unwrap() === [
+    Hub::Hotel, Attraction::Beach, Attraction::Museum, Dining::Restaurant, Dining::Bar,
+]);
+
+assert($itinerary->orderPolicy() === CompositeOrder::Sensitive);
+assert($itinerary->duplicatesPolicy() === CompositeDuplicates::Preserve);
+assert($destinationCoverage->orderPolicy() === CompositeOrder::Insensitive);
+assert($destinationCoverage->duplicatesPolicy() === CompositeDuplicates::Remove);
+assert(TourPattern::of(...$stops)->equals($itinerary));
+assert($itinerary->equalsExactly($visitProfile));
+assert($itinerary->equalsIgnoringOrder($visitProfile));
+assert(!$itinerary->equals($visitProfile));
+assert(!$visitProfile->equals($destinationCoverage));
+
+// Reversing the dining order changes the ordered discount, not unordered profiles.
+$alternateStops = [
+    Hub::Hotel,
+    Attraction::Beach,
+    Attraction::Museum,
+    Hub::Hotel,
+    Attraction::Beach,
+    Dining::Bar,
+    Dining::Restaurant,
+    Hub::Hotel,
+];
+
+$alternateTour = TourPattern::of(...$alternateStops);
+$visits = TourPattern::as(CompositeOrder::Insensitive, CompositeDuplicates::Preserve);
+$destinations = TourPattern::as(CompositeOrder::Insensitive, CompositeDuplicates::Remove);
+
+assert($alternateTour->subtotal() === 12000);
+assert($alternateTour->discount() === 1500);
+assert($alternateTour->estimatedCost() === 10500);
+assert(!$itinerary->equals($alternateTour));
+assert($itinerary->equalsIgnoringOrder($alternateTour));
+assert($visitProfile->equals($visits->of(...$alternateStops)));
+assert($visits->of(...$alternateStops)->estimatedCost() === 10500);
+assert($destinationCoverage->equals($destinations->of(...$alternateStops)));
+assert($destinations->of(...$alternateStops)->estimatedCost() === 9000);
+
+// The dining discount needs both stops; the larger discount needs adjacency.
+assert(TourPattern::of(Dining::Restaurant, Dining::Bar)->discount() === 2000);
+assert(TourPattern::of(Dining::Restaurant, Hub::Hotel, Dining::Bar)->discount() === 1000);
+assert(TourPattern::of(Dining::Bar, Dining::Restaurant)->discount() === 1000);
+assert(TourPattern::of(Dining::Restaurant)->discount() === 0);
+assert(TourPattern::of(Dining::Bar)->discount() === 0);
+assert(TourPattern::of(Attraction::Beach, Attraction::Museum)->discount() === 0);
+assert(TourPattern::of(Attraction::Beach, Attraction::Beach, Attraction::Museum)->discount() === 1500);
+assert(TourPattern::of(Hub::Airport, Attraction::Mountain, Hub::CityCenter)->subtotal() === 3000);
+assert(TourPattern::of()->estimatedCost() === 0);
+assert($destinations->of()->isEmpty());
+
+// Removing a visit changes the multiplicity profile, but not distinct coverage.
+$fewerStops = [
+    Hub::Hotel, Attraction::Beach, Attraction::Museum, Dining::Restaurant, Dining::Bar, Hub::Hotel,
+];
+
+assert(!$visitProfile->equals($visits->of(...$fewerStops)));
+assert($destinationCoverage->equals($destinations->of(...$fewerStops)));
+assert($visitProfile->hasAll(Attraction::Beach, Attraction::Beach));
+assert(!$destinationCoverage->hasAll(Attraction::Beach, Attraction::Beach));
+
+// All five supported policy pairs, including the no-repetition constraint.
 $repeatedInput = [Hub::Airport, Attraction::Mountain, Hub::Airport];
 $distinctInput = [Hub::Airport, Attraction::Mountain];
 
-assert(TourPattern::of(...$repeatedInput)->routeType() === TourRoute::MountainCircuit);
-
-// All five supported policy pairs, including the no-repetition constraint.
 foreach (CompositeOrder::cases() as $order) {
     foreach (CompositeDuplicates::cases() as $duplicates) {
         if ($order === CompositeOrder::Sensitive && $duplicates === CompositeDuplicates::Remove) {
@@ -180,6 +263,8 @@ foreach (CompositeOrder::cases() as $order) {
         assert($value->duplicatesPolicy() === $duplicates);
         assert($value->unwrap() === $distinctInput);
         assert($value->visitCount(Hub::Airport) === 1);
+        assert($value->estimatedCost() === 3000);
+        assert($factory->of()->estimatedCost() === 0);
 
         if ($duplicates === CompositeDuplicates::Reject) {
             try {
@@ -197,21 +282,6 @@ foreach (CompositeOrder::cases() as $order) {
             assert($repeatedValue->visitCount(Hub::Airport) === (
                 $duplicates === CompositeDuplicates::Remove ? 1 : 2
             ));
-
-            if ($order === CompositeOrder::Sensitive) {
-                assert($repeatedValue->routeType() === TourRoute::MountainCircuit);
-            }
-        }
-
-        if ($order === CompositeOrder::Sensitive) {
-            assert($value->routeType() === TourRoute::Custom);
-        } else {
-            try {
-                $value->routeType();
-                throw new InvalidArgumentException('Expected ordered route requirement');
-            } catch (LogicException $exception) {
-                assert($exception->getMessage() === 'Route classification requires an ordered itinerary');
-            }
         }
     }
 }
@@ -232,8 +302,8 @@ foreach ([
 }
 
 try {
-    TourPattern::of(TourRoute::Custom);
+    TourPattern::of(CompositeOrder::Sensitive);
     throw new LogicException('Expected unsupported stop rejection');
-} catch (InvalidArgumentException) {
-    // A route classification is not a stop.
+} catch (InvalidArgumentException $exception) {
+    assert($exception->getMessage() === 'Unsupported case for TourPattern');
 }
