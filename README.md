@@ -136,11 +136,13 @@ $actions = [
 
 $dashFinisher = CombatCombo::of(...$actions);
 
+// Freestyle: perform the chosen actions in any order, including every repeated action.
 $freestyleCombo = CombatCombo::as(
     CompositeOrder::Insensitive,
     CompositeDuplicates::Preserve,
 )->of(...$actions);
 
+// Variety: reward distinct action types rather than repetitions; each is required once.
 $varietyCombo = CombatCombo::as(
     CompositeOrder::Insensitive,
     CompositeDuplicates::Remove,
