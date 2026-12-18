@@ -96,6 +96,7 @@ jobs:
         run: |
           phpstan analyse --level=max --no-progress --autoload-file=vendor/autoload.php \
             src/Extension/Composite/EnumComposite.php src/Extension/Composite/EnumCompositeBuilder.php \
+            src/Extension/Composite/InheritedCompositeFactories.php \
             examples/NativeExtension/Composite/EnumComposite.php docs/static-analysis/composite-positive.php
           status=0
           phpstan analyse --level=max --no-progress --error-format=json --autoload-file=vendor/autoload.php \

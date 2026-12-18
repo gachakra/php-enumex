@@ -46,11 +46,12 @@ The composite check analyses the implementation, executable example and positive
 ```sh
 phpstan analyse --level=max --autoload-file=vendor/autoload.php \
   src/Extension/Composite/EnumComposite.php src/Extension/Composite/EnumCompositeBuilder.php \
+  src/Extension/Composite/InheritedCompositeFactories.php \
   examples/NativeExtension/Composite/EnumComposite.php docs/static-analysis/composite-positive.php
 phpstan analyse --level=max --autoload-file=vendor/autoload.php docs/static-analysis/composite-negative.php
 ```
 
-The positive check requires zero diagnostics, including the standard factory return types, list and iterator contracts, and typed subclass properties. The negative fixture must report exactly four argument-type diagnostics on the deliberately invalid calls. The CI step checks their identifiers and line numbers; do not suppress unrelated findings.
+The positive check requires zero diagnostics, including the standard factory return types, list and iterator contracts, typed subclass properties, opt-in subtype-specific factory results and generic builder inference. The legacy subclass-qualified factories must still infer EnumComposite. The negative fixture must report exactly four argument-type diagnostics on the deliberately invalid calls. The CI step checks their identifiers and line numbers; do not suppress unrelated findings.
 
 The Composite `unwrap()` initialization guard remains necessary for subclasses that omit the parent constructor. PHPStan 2.3.7 no longer reports `throws.unusedType` or `isset.initializedProperty` for this guard after custom serialization hooks were introduced: its initialization analysis treats classes with custom serialization as potentially uninitialized outside construction. The formerly required local ignores were therefore removed after independent re-review. Keep the runtime guard and the explicit exception contract; do not suppress unmatched ignores or narrow the CI analysis scope to hide diagnostics.
 
